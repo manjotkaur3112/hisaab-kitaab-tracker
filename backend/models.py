@@ -157,8 +157,10 @@ class AIProviderSettings(db.Model):
     owner_id = db.Column(db.Integer, db.ForeignKey("user.id"), primary_key=True)
     mode = db.Column(db.String(20), nullable=False, default="auto")
     preferred_provider = db.Column(db.String(20), nullable=False, default="gemini")
-    enabled_providers = db.Column(db.Text, nullable=False, default='["gemini","openai","ollama"]')
-    fallback_order = db.Column(db.Text, nullable=False, default='["gemini","openai","ollama"]')
+    enabled_providers = db.Column(db.Text, nullable=False,
+                                  default='["gemini","groq","openrouter"]')
+    fallback_order = db.Column(db.Text, nullable=False,
+                               default='["gemini","groq","openrouter"]')
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
 

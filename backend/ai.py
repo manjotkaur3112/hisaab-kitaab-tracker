@@ -1,4 +1,4 @@
-"""Backend-controlled LLM gateway for Gemini, OpenAI-compatible APIs and local Ollama.
+"""Backend-controlled LLM gateway for Gemini, Groq and OpenRouter.
 
 TLS verification is always enabled. For private/intercepting CAs configure REQUESTS_CA_BUNDLE
 with a PEM bundle containing the public roots plus the trusted private root.
@@ -163,7 +163,13 @@ def _gemini(contents, system, json_mode, temperature, model):
     client = None
     try:
         client = genai.Client(api_key=key)
-        interaction = client.interactions.create(model=model, input=interaction_input)
+        request = {"model": model, "input": interaction_input}
+        if json_mode:
+            request["response_format"] = {
+                "type": "text",
+                "mime_type": "application/json",
+            }
+        interaction = client.interactions.create(**request)
         result_text = getattr(interaction, "output_text", None)
         if not result_text:
             raise AIError("Gemini returned no text. Please try a clearer photo or recording.")
@@ -191,67 +197,54 @@ def _gemini(contents, system, json_mode, temperature, model):
 
 def _openai_compatible(contents, system, json_mode, temperature, provider):
     import requests
-    if provider == "openai":
-        base = os.environ.get("OPENAI_BASE_URL", "https://api.openai.com/v1").rstrip("/")
-        key = os.environ.get("OPENAI_API_KEY")
-        model = os.environ.get("OPENAI_MODEL", "gpt-4o-mini")
-        if not key:
-            raise AIError("OpenAI fallback is not configured (OPENAI_API_KEY missing).")
-        headers = {"Authorization": f"Bearer {key}"}
-    else:
-        base = os.environ.get("OLLAMA_BASE_URL", "http://127.0.0.1:11434").rstrip("/")
-        model = os.environ.get("OLLAMA_MODEL", "llama3.2")
-        headers = {}
+    configs = {
+        "groq": ("GROQ_BASE_URL", "https://api.groq.com/openai/v1",
+                 ("GROQ_API_KEY",), "GROQ_MODEL", "qwen/qwen3.8-27b"),
+        "openrouter": ("OPENROUTER_BASE_URL", "https://openrouter.ai/api/v1",
+                       ("OPENROUTER_API_KEY",), "OPENROUTER_MODEL",
+                       "google/gemma-4-26b-a4b-it:free"),
+    }
+    config = configs.get(provider)
+    if not config:
+        raise AIError(f"Unsupported OpenAI-compatible provider: {provider}")
+    base_env, default_base, key_names, model_env, default_model = config
+    base = os.environ.get(base_env, default_base).rstrip("/")
+    key = next((os.environ.get(name) for name in key_names if os.environ.get(name)), None)
+    model = os.environ.get(model_env, default_model).strip()
+    if not key:
+        raise AIError(f"{PROVIDER_LABELS[provider]} is not configured: add {key_names[0]} to .env.")
+    headers = {"Authorization": f"Bearer {key}"}
     messages = []
     if system:
         messages.append({"role": "system", "content": system})
     for item in contents or []:
         role = "assistant" if item.get("role") in ("model", "assistant") else "user"
         pieces = []
-        ollama_images = []
         for part in item.get("parts", []):
             if "text" in part:
                 pieces.append({"type": "text", "text": str(part["text"])})
             elif "inline_data" in part:
                 raw = part["inline_data"]
-                if provider == "openai":
-                    pieces.append({"type": "image_url", "image_url": {
-                        "url": f"data:{raw.get('mime_type','image/jpeg')};base64,{raw.get('data','')}"}})
-                else:
-                    ollama_images.append(raw.get("data", ""))
-        content = pieces if provider == "openai" and any(p.get("type") != "text" for p in pieces) else "\n".join(p.get("text","") for p in pieces)
-        message = {"role": role, "content": content}
-        if provider == "ollama" and ollama_images:
-            message["images"] = ollama_images
-        messages.append(message)
-    if provider == "ollama":
-        payload = {"model": model, "messages": messages, "stream": False,
-                   "options": {"temperature": temperature,
-                               "top_p": float(os.environ.get("AI_TOP_P", "0.9")),
-                               "num_predict": int(os.environ.get("AI_MAX_OUTPUT_TOKENS", "2048"))}}
-        if json_mode:
-            payload["format"] = "json"
-    else:
-        payload = {"model": model, "messages": messages, "temperature": temperature,
-                   "top_p": float(os.environ.get("AI_TOP_P", "0.9")),
-                   "max_tokens": int(os.environ.get("AI_MAX_OUTPUT_TOKENS", "2048"))}
-        if json_mode:
-            payload["response_format"] = {"type": "json_object"}
-    endpoint = base + ("/chat/completions" if provider == "openai" else "/api/chat")
+                pieces.append({"type": "image_url", "image_url": {
+                    "url": f"data:{raw.get('mime_type','image/jpeg')};base64,{raw.get('data','')}"}})
+        content = pieces if any(p.get("type") != "text" for p in pieces) else "\n".join(
+            p.get("text", "") for p in pieces)
+        messages.append({"role": role, "content": content})
+    token_limit = int(os.environ.get("AI_MAX_OUTPUT_TOKENS", "2048"))
+    payload = {"model": model, "messages": messages, "temperature": temperature,
+               "top_p": float(os.environ.get("AI_TOP_P", "0.9"))}
+    payload["max_completion_tokens" if provider == "groq" else "max_tokens"] = token_limit
+    if json_mode:
+        payload["response_format"] = {"type": "json_object"}
+    endpoint = base + "/chat/completions"
     response = _post_with_retry(endpoint, json=payload, headers=headers, timeout=(15, 120),
                                  verify=os.environ.get("REQUESTS_CA_BUNDLE") or True)
     if response.status_code >= 400:
-        raise AIError(f"{provider.title()} error ({response.status_code}): {response.text[:300]}")
+        raise AIError(f"{PROVIDER_LABELS[provider]} error ({response.status_code}): {response.text[:300]}")
     result = response.json()
-    if provider == "ollama":
-        text = result.get("message", {}).get("content", "")
-        actual_model = str(result.get("model") or model)
-        usage = {"promptTokenCount": result.get("prompt_eval_count", 0),
-                 "candidatesTokenCount": result.get("eval_count", 0)}
-    else:
-        text = result.get("choices", [{}])[0].get("message", {}).get("content", "")
-        actual_model = str(result.get("model") or model)
-        usage = result.get("usage", {})
+    text = result.get("choices", [{}])[0].get("message", {}).get("content", "")
+    actual_model = str(result.get("model") or model)
+    usage = result.get("usage", {})
     if not text:
         raise AIError(f"{provider.title()} returned no text.")
     return text.strip(), usage, actual_model
@@ -284,11 +277,11 @@ def _audit(provider, model, status, started, input_chars, output_chars=0, error=
             pass
 
 
-PROVIDERS = ("gemini", "openai", "ollama")
+PROVIDERS = ("gemini", "groq", "openrouter")
 PROVIDER_LABELS = {
     "gemini": "Google Gemini",
-    "openai": "OpenAI-compatible",
-    "ollama": "Local Ollama",
+    "groq": "Groq",
+    "openrouter": "OpenRouter",
 }
 _logger = logging.getLogger(__name__)
 
@@ -342,13 +335,31 @@ def provider_settings(owner_id=None):
         fallback = json.loads(row.fallback_order)
     except (TypeError, ValueError) as exc:
         raise AIError("AI routing settings are invalid. Save the AI settings again.") from exc
-    if (row.mode not in ("auto", "preferred") or row.preferred_provider not in PROVIDERS
+    if (row.mode not in ("auto", "preferred")
             or not isinstance(enabled, list) or not isinstance(fallback, list)
-            or any(p not in PROVIDERS for p in enabled + fallback)):
+            or any(not isinstance(p, str) for p in enabled + fallback)):
         raise AIError("AI routing settings are invalid. Save the AI settings again.")
+    removed_provider_enabled = (
+        row.preferred_provider in ("openai", "ollama", "huggingface")
+        or any(p in ("openai", "ollama", "huggingface") for p in enabled)
+    )
+    enabled = [provider for provider in enabled if provider in PROVIDERS]
+    if removed_provider_enabled:
+        enabled.extend(provider for provider in ("groq", "openrouter") if provider not in enabled)
+    if not enabled:
+        enabled = list(PROVIDERS)
+    fallback = [provider for provider in fallback if provider in PROVIDERS]
+    fallback += [provider for provider in PROVIDERS if provider not in fallback]
+    preferred_provider = row.preferred_provider
+    if (preferred_provider not in enabled or preferred_provider not in PROVIDERS
+            or not provider_configured(preferred_provider)):
+        preferred_provider = next(
+            (provider for provider in enabled if provider_configured(provider)),
+            "groq",
+        )
     return {
         "mode": row.mode,
-        "preferred_provider": row.preferred_provider,
+        "preferred_provider": preferred_provider,
         "enabled_providers": enabled,
         "fallback_order": fallback,
     }
@@ -357,8 +368,9 @@ def provider_settings(owner_id=None):
 def _model_name(provider):
     return {
         "gemini": os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite").strip(),
-        "openai": os.environ.get("OPENAI_MODEL", "gpt-4o-mini").strip(),
-        "ollama": os.environ.get("OLLAMA_MODEL", "llama3.2").strip(),
+        "groq": os.environ.get("GROQ_MODEL", "qwen/qwen3.8-27b").strip(),
+        "openrouter": os.environ.get(
+            "OPENROUTER_MODEL", "google/gemma-4-26b-a4b-it:free").strip(),
     }[provider]
 
 
@@ -369,9 +381,11 @@ def provider_configured(provider):
         return False
     if provider == "gemini":
         return bool(os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY"))
-    if provider == "openai":
-        return bool(os.environ.get("OPENAI_API_KEY"))
-    return bool(os.environ.get("OLLAMA_BASE_URL", "http://127.0.0.1:11434"))
+    if provider == "groq":
+        return bool(os.environ.get("GROQ_API_KEY"))
+    if provider == "openrouter":
+        return bool(os.environ.get("OPENROUTER_API_KEY"))
+    return False
 
 
 def provider_enabled(provider, owner_id=None):
@@ -416,9 +430,11 @@ def _supports_task(provider, task):
     model = _model_name(provider).lower()
     if provider == "gemini":
         return not any(marker in model for marker in ("embedding", "transcribe", "tts"))
-    if provider == "openai":
-        return any(marker in model for marker in ("gpt-4o", "gpt-4.1", "gpt-4.5", "gpt-5", "vision"))
-    return any(marker in model for marker in ("llava", "vision", "qwen2.5vl", "minicpm-v", "gemma3"))
+    if provider == "groq":
+        return any(marker in model for marker in ("qwen3.8-27b", "muse-spark-open", "vision"))
+    if provider == "openrouter":
+        return any(marker in model for marker in ("gemma-4", "vision", "vl"))
+    return False
 
 
 def _latency_rank(provider, task, owner_id):
@@ -460,11 +476,11 @@ def _candidate_providers(task, contents, owner_id=None, provider_override=None,
     elif task == "photo_scan":
         first = ["gemini"]
     elif task == "voice_entry":
-        first = ["ollama"]
+        first = ["groq", "gemini", "openrouter"]
     elif task == "ledger_chat" and _is_complex_request(contents):
-        first = _rank_by_latency(["openai", "gemini"], task, owner_id)
+        first = _rank_by_latency(["groq", "openrouter", "gemini"], task, owner_id)
     elif task == "ledger_chat":
-        first = _rank_by_latency(["ollama", "openai", "gemini"], task, owner_id)
+        first = _rank_by_latency(["groq", "openrouter", "gemini"], task, owner_id)
     else:
         first = [settings["preferred_provider"]]
 
@@ -495,7 +511,11 @@ def route_plan(task, text, owner_id=None, provider_override=None):
 
 def _safe_error(error):
     message = str(error)
-    for name in ("GEMINI_API_KEY", "GOOGLE_API_KEY", "OPENAI_API_KEY"):
+    for name in (
+        "GEMINI_API_KEY", "GOOGLE_API_KEY", "OPENAI_API_KEY", "GROQ_API_KEY",
+        "OPENROUTER_API_KEY",
+        "HF_TOKEN", "HUGGINGFACE_API_KEY",
+    ):
         secret = os.environ.get(name)
         if secret:
             message = message.replace(secret, "[REDACTED]")
@@ -581,7 +601,7 @@ def generate_with_metadata(contents, system=None, json_mode=False, temperature=0
                     result, usage, model = response
                 else:
                     result, usage = response
-            elif provider in ("openai", "ollama"):
+            elif provider in ("groq", "openrouter"):
                 result, usage, model = _openai_compatible(contents, system, json_mode, temperature, provider)
             else:
                 raise AIError(f"Unsupported LLM provider: {provider}")

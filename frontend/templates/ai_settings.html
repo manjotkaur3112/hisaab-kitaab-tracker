@@ -36,7 +36,7 @@
     <h3>Fallback priority</h3>
     <p class="muted">Choose the order to try providers after the selected model fails. Disabled or unconfigured providers are skipped.</p>
     <div class="ai-priority-grid">
-      {% for index in range(3) %}
+      {% for index in range(provider_statuses|length) %}
       <div><label for="fallback-{{ index }}">Priority {{ index + 1 }}</label>
         <select id="fallback-{{ index }}" name="fallback_order">
           {% for provider in provider_statuses %}

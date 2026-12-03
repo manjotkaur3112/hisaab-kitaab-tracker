@@ -209,8 +209,66 @@ def find_or_create_worker(name):
     return w
 
 
+def scan_worker_selection(choice, new_name):
+    if choice == "new":
+        name = (new_name or "").strip()
+        if not name:
+            abort(400, description="Enter a name for the new person.")
+        return find_or_create_worker(name)
+    if not choice:
+        return None
+    if not str(choice).isdigit():
+        abort(400, description="Choose an existing person or add a new person.")
+    return my_worker(int(choice))
+
+
 def normalize(data, crop):
     """Clean AI output so the review form always gets proper numbers/dates."""
+    has_ledger_rows = (
+        any(num(row.get("quantity")) > 0 for row in data["entries"])
+        or any(num(row.get("amount")) > 0 for row in data["payments"])
+    )
+    if not has_ledger_rows:
+        receipt = data.get("receipt") or {}
+        receipt_items = receipt.get("items") or []
+        receipt_text = str(receipt.get("raw_text") or "").strip()
+        total = num(receipt.get("grand_total"), None)
+        total_calculated = False
+        if total is None or total <= 0:
+            item_amounts = []
+            for item in receipt_items:
+                amount = num(item.get("amount"), None) if isinstance(item, dict) else None
+                if amount is None:
+                    item_amounts = []
+                    break
+                item_amounts.append(amount)
+            if item_amounts:
+                total = round(sum(item_amounts), 2)
+                total_calculated = True
+            else:
+                subtotal = num(receipt.get("subtotal"), None)
+                if subtotal is not None and subtotal > 0:
+                    total = round(
+                        subtotal + num(receipt.get("tax")) + num(receipt.get("service_charge")), 2)
+                    total_calculated = True
+        total = total or 0
+        if total > 0 or receipt_items or receipt_text:
+            header = data.get("header") or {}
+            item_names = [
+                str(item.get("item") or "").strip()
+                for item in receipt_items if isinstance(item, dict) and item.get("item")
+            ]
+            data["payments"].append({
+                "worker": "",
+                "date": pdate(header.get("date")).isoformat(),
+                "amount": total,
+                "kind": "goods",
+                "item": ", ".join(item_names)[:200] or "Receipt expense",
+                "shop": str(header.get("business") or header.get("title") or "").strip(),
+            })
+            data["receipt_payment_added"] = True
+            data["receipt_payment_needs_amount"] = total <= 0
+            data["receipt_payment_total_calculated"] = total_calculated
     for row in data["entries"]:
         row["worker"] = str(row.get("worker", "")).strip()
         row["date"] = pdate(row.get("date")).isoformat()
@@ -999,8 +1057,13 @@ def scan():
         flash(str(e), "error")
         return redirect(url_for("scan"))
     normalize(data, crop)
+    known = my_workers()
+    known_name_ids = {}
+    for worker in known:
+        known_name_ids.setdefault(worker.name.lower(), worker.id)
     return render_template("scan_review.html", data=data, image=filename, crop=crop,
-                           back_url=url_for("scan"), transcript=None, known=my_workers())
+                           back_url=url_for("scan"), transcript=None, known=known,
+                           known_name_ids=known_name_ids)
 
 
 @app.route("/scan/confirm", methods=["POST"])
@@ -1008,19 +1071,26 @@ def scan_confirm():
     f = request.form
     crop = my_crop(f.get("crop_id"))
     touched = {}
-    for name, d, q, r in zip(f.getlist("e_worker"), f.getlist("e_date"), f.getlist("e_qty"), f.getlist("e_rate")):
-        w = find_or_create_worker(name)
-        if not w or num(q) <= 0:
+    for choice, new_name, d, q, r in zip(
+            f.getlist("e_worker"), f.getlist("e_worker_new"), f.getlist("e_date"),
+            f.getlist("e_qty"), f.getlist("e_rate")):
+        if num(q) <= 0:
             continue
+        w = scan_worker_selection(choice, new_name)
+        if not w:
+            abort(400, description="Choose a person for each entry with a quantity.")
         e = Entry(worker_id=w.id, crop_id=crop.id if crop else None, date=pdate(d), quantity=num(q),
                   rate=num(r, crop.default_rate if crop else 0))
         db.session.add(e)
         touched.setdefault(w.id, []).append(e)
-    for name, d, a, k, item, shop in zip(f.getlist("p_worker"), f.getlist("p_date"), f.getlist("p_amount"),
-                                         f.getlist("p_kind"), f.getlist("p_item"), f.getlist("p_shop")):
-        w = find_or_create_worker(name)
-        if not w or num(a) <= 0:
+    for choice, new_name, d, a, k, item, shop in zip(
+            f.getlist("p_worker"), f.getlist("p_worker_new"), f.getlist("p_date"),
+            f.getlist("p_amount"), f.getlist("p_kind"), f.getlist("p_item"), f.getlist("p_shop")):
+        if num(a) <= 0:
             continue
+        w = scan_worker_selection(choice, new_name)
+        if not w:
+            abort(400, description="Choose a person for each payment with an amount.")
         p = Payment(worker_id=w.id, date=pdate(d), amount=num(a), kind="goods" if k == "goods" else "cash",
                     item=item.strip(), shop=shop.strip())
         db.session.add(p)
@@ -1176,4 +1246,4 @@ def api_sync():
 if __name__ == "__main__":
     if not app.debug or os.environ.get("WERKZEUG_RUN_MAIN") == "true":
         start_scheduler()
-    app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 5000)), debug=True)
+    app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 3000)), debug=True)

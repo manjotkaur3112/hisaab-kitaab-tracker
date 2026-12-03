@@ -17,7 +17,7 @@ and the balance left - in 14 Indian languages, with SMS/WhatsApp to workers, AI 
   automatic **weekly report** (default Sunday 18:00 India time)
 - **GenAI (Gemini)**: handwritten receipt/ledger photo scan, chat assistant that can also **read answers aloud**
 - **AI chat model picker**: choose automatic task-based routing or a configured provider in the chat screen
-- **Multi-provider AI**: automatic task-aware routing across Gemini, OpenAI-compatible APIs and Ollama; owners can manage provider enablement, preference, fallback order and live connection checks in **More → AI model settings**. Chat responses show the actual provider, model, latency and any fallback used.
+- **Multi-provider AI**: automatic task-aware routing across Gemini, Groq, and OpenRouter; owners can manage provider enablement, preference, fallback order and live connection checks in **More → AI model settings**. Chat responses show the actual provider, model, latency and any fallback used.
 - **Offline mode (PWA)**: install to the home screen; with no internet add entries on "Offline entry",
   they sync automatically when the internet returns (no duplicates)
 - 17 crops, 14 languages (Urdu right-to-left), mobile-first design, CSV download
@@ -55,7 +55,10 @@ Open http://127.0.0.1:5000. An older database from the previous version is upgra
 
 
 ## Updated AI gateway and readiness report
-- The AI gateway supports Gemini, OpenAI-compatible APIs, and local Ollama. Configure `LLM_PROVIDER` and `LLM_FALLBACKS` in `.env`.
+- The AI gateway supports Gemini, Groq, and OpenRouter. Configure `LLM_PROVIDER` and `LLM_FALLBACKS` in `.env`.
+- Optional Groq settings: `GROQ_API_KEY`, `GROQ_MODEL=qwen/qwen3.8-27b`, `GROQ_BASE_URL=https://api.groq.com/openai/v1`.
+- Optional OpenRouter settings: `OPENROUTER_API_KEY`, `OPENROUTER_MODEL=google/gemma-4-26b-a4b-it:free`, `OPENROUTER_BASE_URL=https://openrouter.ai/api/v1`. The default model supports images and structured JSON. OpenRouter's free models have request limits and availability can change; its current limit is 50 free-model requests per day without purchased credits. Enable providers in **More → AI model settings** after adding credentials.
+- Free access is not guaranteed: Groq model availability and limits depend on the account, and OpenRouter free-model limits and availability can change. Check current provider terms before use.
 - Gemini uses the Google Gen AI SDK Interactions API and defaults to `gemini-3.5-flash-lite`. API keys are environment-only; do not commit `.env`.
 - TLS certificate verification is always enabled. For Windows system certificate trust set `USE_SYSTEM_CERT_STORE=1`; for a trusted private CA configure `REQUESTS_CA_BUNDLE` in `.env`.
 - Run `python -m backend.diagnose_tls` to test the Gemini host TLS connection without sending your API key.
@@ -67,5 +70,6 @@ Open http://127.0.0.1:5000. An older database from the previous version is upgra
 
 - Voice input now records audio with the browser MediaRecorder and sends it to the authenticated Flask endpoint for Gemini audio transcription. The transcript remains editable; press **Understand** to create the review rows. Microphone access requires HTTPS or localhost and user permission.
 - Notebook scan now previews the selected image, checks supported image type and 12 MB size before upload, and sends the image to Gemini for structured extraction.
+- For scans with receipt content but no ledger rows, the review page adds an editable expense row. Choose an existing person or add a new one; if the total was not detected, enter it manually before saving.
 - Gemini uses the Google Gen AI Python SDK Interactions API. Default model: `gemini-3.5-flash-lite`; change `GEMINI_MODEL` only to a model actually available to your Google AI Studio API key.
 - Install updated packages with `python -m pip install -r requirements.txt`.

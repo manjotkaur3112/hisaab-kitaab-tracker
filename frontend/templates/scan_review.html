@@ -30,7 +30,18 @@
   <p class="muted">ਇਹ ਰਸੀਦ ਦਾ AI ਪੜ੍ਹਿਆ ਨਤੀਜਾ ਹੈ। ਅੰਕਾਂ ਅਤੇ ਲਿਖਤ ਦੀ ਪੁਸ਼ਟੀ ਕੀਤੇ ਬਿਨਾਂ ਹਿਸਾਬ ਵਿੱਚ ਸੇਵ ਨਾ ਕਰੋ।</p>
 </div>
 {% endif %}
-<datalist id="names">{% for w in known %}<option value="{{ w.name }}">{% endfor %}</datalist>
+{% macro person_choice(field, new_field, row) %}
+  {% set matched_id = known_name_ids.get(row.worker|lower) %}
+  {% set initial_choice = matched_id if matched_id else ('new' if row.worker else '') %}
+  <select name="{{ field }}" class="scan-person-choice" {{ 'required' if row.quantity|default(row.amount|default(0))|float > 0 }} aria-label="{{ t('name') }}">
+    <option value="" {{ 'selected' if not initial_choice }}>— ਵਿਅਕਤੀ ਚੁਣੋ —</option>
+    {% for w in known %}<option value="{{ w.id }}" {{ 'selected' if initial_choice == w.id }}>{{ w.name }}</option>{% endfor %}
+    <option value="new" {{ 'selected' if initial_choice == 'new' }}>＋ ਨਵਾਂ ਵਿਅਕਤੀ ਜੋੜੋ</option>
+  </select>
+  <input name="{{ new_field }}" class="scan-new-person" value="{{ row.worker if initial_choice == 'new' else '' }}"
+         placeholder="ਨਵੇਂ ਵਿਅਕਤੀ ਦਾ ਨਾਂ" aria-label="ਨਵੇਂ ਵਿਅਕਤੀ ਦਾ ਨਾਂ"
+         {{ 'hidden' if initial_choice != 'new' }} {{ 'required' if initial_choice == 'new' }}>
+{% endmacro %}
 
 <form method="post" action="{{ url_for('scan_confirm') }}">
   <input type="hidden" name="crop_id" value="{{ crop.id if crop else '' }}">
@@ -38,18 +49,19 @@
   <div class="tbl"><table class="rtable">
     <thead><tr><th>{{ t('name') }}</th><th>{{ t('date') }}</th><th>{{ t('quantity') }}</th><th>{{ t('rate') }}</th></tr></thead>
     <tbody>{% for r in data.entries %}
-    <tr><td data-label="{{ t('name') }}"><input name="e_worker" list="names" value="{{ r.worker }}"></td>
+    <tr><td data-label="{{ t('name') }}">{{ person_choice('e_worker', 'e_worker_new', r) }}</td>
         <td data-label="{{ t('date') }}"><input type="date" name="e_date" value="{{ r.date }}"></td>
         <td data-label="{{ t('quantity') }}"><input type="number" step="any" name="e_qty" value="{{ r.quantity }}"></td>
         <td data-label="{{ t('rate') }}"><input type="number" step="any" name="e_rate" value="{{ r.rate }}"></td></tr>
-    {% else %}<tr><td colspan="4" class="muted">{{ t('no_data') }}</td></tr>{% endfor %}</tbody>
+    {% else %}<tr><td colspan="4" class="muted">{{ 'ਇਸ ਰਸੀਦ ਲਈ ਕੋਈ ਮਜ਼ਦੂਰੀ ਐਂਟਰੀ ਨਹੀਂ ਮਿਲੀ; ਖਰਚਾ ਹੇਠਾਂ ਸੇਵ ਕਰੋ।' if data.receipt_payment_added else t('no_data') }}</td></tr>{% endfor %}</tbody>
   </table></div>
 
   <h2>{{ t('payments') }}</h2>
+  {% if data.receipt_payment_added %}<p class="muted">{% if data.receipt_payment_needs_amount %}ਰਸੀਦ ਦੀ ਰਕਮ ਨਹੀਂ ਪੜ੍ਹੀ ਗਈ; ਹੇਠਾਂ ਰਕਮ ਭਰੋ।{% elif data.receipt_payment_total_calculated %}ਆਈਟਮਾਂ ਦੇ ਜੋੜ ਤੋਂ ਰਕਮ ਭਰੀ ਗਈ ਹੈ; ਸੇਵ ਕਰਨ ਤੋਂ ਪਹਿਲਾਂ ਜਾਂਚੋ।{% else %}ਰਸੀਦ ਦਾ ਕੁੱਲ ਖਰਚੇ ਵਜੋਂ ਸੇਵ ਹੋਵੇਗਾ। ਸੇਵ ਕਰਨ ਤੋਂ ਪਹਿਲਾਂ ਵਿਅਕਤੀ ਚੁਣੋ ਅਤੇ ਰਕਮ ਦੀ ਜਾਂਚ ਕਰੋ।{% endif %}</p>{% endif %}
   <div class="tbl"><table class="rtable">
     <thead><tr><th>{{ t('name') }}</th><th>{{ t('date') }}</th><th>{{ t('amount') }}</th><th></th><th>{{ t('item') }}</th><th>{{ t('shop') }}</th></tr></thead>
     <tbody>{% for r in data.payments %}
-    <tr><td data-label="{{ t('name') }}"><input name="p_worker" list="names" value="{{ r.worker }}"></td>
+    <tr><td data-label="{{ t('name') }}">{{ person_choice('p_worker', 'p_worker_new', r) }}</td>
         <td data-label="{{ t('date') }}"><input type="date" name="p_date" value="{{ r.date }}"></td>
         <td data-label="{{ t('amount') }}"><input type="number" step="any" name="p_amount" value="{{ r.amount }}"></td>
         <td data-label="{{ t('cash') }} / {{ t('goods') }}"><select name="p_kind"><option value="cash" {{ 'selected' if r.kind=='cash' }}>{{ t('cash') }}</option><option value="goods" {{ 'selected' if r.kind=='goods' }}>{{ t('goods') }}</option></select></td>
@@ -60,4 +72,16 @@
 
   <div class="row" style="margin-top:1rem"><button>✔ {{ t('confirm') }}</button><a class="btn alt" href="{{ back_url }}">{{ t('back') }}</a></div>
 </form>
+<script>
+document.querySelectorAll('.scan-person-choice').forEach(choice => {
+  const input = choice.parentElement.querySelector('.scan-new-person');
+  const update = () => {
+    const isNew = choice.value === 'new';
+    input.hidden = !isNew;
+    input.required = isNew;
+  };
+  choice.addEventListener('change', update);
+  update();
+});
+</script>
 {% endblock %}

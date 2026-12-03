@@ -2,7 +2,7 @@
   {% for provider in provider_statuses %}
   <article class="card ai-provider-card" id="provider-card-{{ provider.id }}">
     <div class="ai-provider-heading">
-      <div class="ai-provider-icon">{{ {'gemini':'✦','openai':'◉','ollama':'⌂'}[provider.id] }}</div>
+      <div class="ai-provider-icon">{{ {'gemini':'✦','groq':'⚡','openrouter':'↗'}[provider.id] }}</div>
       <div><h2>{{ provider.name }}</h2><p>{{ provider.model }}</p></div>
       <span class="ai-status-pill status-{{ provider.status }}" id="provider-status-{{ provider.id }}">
         {{ provider.status|replace('_',' ')|title }}
