@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block body %}
+<div class="authwrap"><div class="authcard">
+  <div class="authhead"><div class="logo">🌾</div><h1>{{ t('create_account') }}</h1><p>{{ t('app_name') }}</p></div>
+  <div class="authbody">
+    {% with msgs = get_flashed_messages(with_categories=true) %}{% for cat, m in msgs %}<div class="flash {{ cat }}">{{ m }}</div>{% endfor %}{% endwith %}
+    <form method="post">
+      <div class="field"><label>{{ t('name') }}</label><input name="name" autocomplete="name" required autofocus></div>
+      <div class="field"><label>{{ t('phone') }}</label><input name="phone" type="tel" inputmode="numeric" autocomplete="username" maxlength="14" required></div>
+      <div class="field"><label>{{ t('village') }}</label><input name="village"></div>
+      <div class="field"><label>{{ t('password') }}</label><input name="password" type="password" minlength="6" autocomplete="new-password" required></div>
+      <div class="field"><label>{{ t('join_code') }}</label><input name="family_code" maxlength="12" autocapitalize="characters" style="text-transform:uppercase"></div>
+      <button>{{ t('register') }}</button>
+    </form>
+    <p class="muted" style="text-align:center;margin-bottom:0">{{ t('have_account') }} <a href="{{ url_for('login') }}"><b>{{ t('login') }}</b></a></p>
+  </div>
+</div></div>
+{% endblock %}

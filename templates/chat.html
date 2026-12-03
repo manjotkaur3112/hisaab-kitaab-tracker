@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>💬 {{ t('chat_title') }}</h1>
+<p class="muted" style="margin-top:0">{{ t('chat_hint') }}</p>
+<section class="card ai-chat-status" aria-live="polite">
+  <div class="ai-chat-status-heading">
+    <div><div class="eyebrow">AI MODEL ACTIVITY</div><strong id="active-ai-model">Checking model activity…</strong></div>
+    <span class="ai-status-pill status-untested" id="active-ai-status">Checking</span>
+  </div>
+  <p id="ai-processing" class="muted" role="status">No model is processing a request.</p>
+  <div class="ai-chat-status-meta"><span>Last successful request</span><b id="last-ai-success">—</b></div>
+  <div class="ai-chat-provider-list" id="chat-provider-list"></div>
+</section>
+<div class="model-picker">
+  <label for="ai-model">AI model</label>
+  <select id="ai-model">
+    {% for value, label in model_options %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+  </select>
+  <small>Auto chooses by task and follows your fallback priority.</small>
+</div>
+<div class="chips">
+  {% for k in ['chat_ex1','chat_ex2','chat_ex3'] %}<button type="button" class="qchip">{{ t(k) }}</button>{% endfor %}
+</div>
+<label style="display:flex;gap:.5rem;align-items:center;font-size:.95rem;color:var(--ink);font-weight:400;margin-bottom:.5rem">
+  <input type="checkbox" id="auto" style="width:20px;height:20px"> 🔊 {{ t('auto_speak') }}</label>
+<div class="card">
+  <div id="log" class="chatlog" aria-live="polite"></div>
+  <form id="f" class="chatform">
+    <input id="q" autocomplete="off" placeholder="{{ t('chat_placeholder') }}" aria-label="{{ t('chat_placeholder') }}">
+    <button type="button" class="mic" id="mic">🎤 ਬੋਲੋ</button>
+    <button id="send">{{ t('send') }}</button>
+  </form>
+  <p id="mic-status" class="muted" role="status" aria-live="polite">ਮਾਈਕ ਬਟਨ ਦਬਾ ਕੇ ਬੋਲੋ; ਰੁਕਣ ਲਈ ਦੁਬਾਰਾ ਦਬਾਓ।</p>
+</div>
+<script src="{{ url_for('static', filename='mic.js') }}"></script>
+<script>
+const log = document.getElementById('log'), q = document.getElementById('q'),
+      form = document.getElementById('f'), send = document.getElementById('send'), history = [],
+      model = document.getElementById('ai-model'), processing = document.getElementById('ai-processing');
+const LANG = {{ speech_code|tojson }}, auto = document.getElementById('auto');
+const CSRF_TOKEN = {{ csrf_token()|tojson }};
+const savedModel = localStorage.getItem('hk_model');
+if ([...model.options].some(option => option.value === savedModel)) model.value = savedModel;
+model.addEventListener('change', () => localStorage.setItem('hk_model', model.value));
+async function refreshAIStatus(){
+  try{
+    const response=await fetch({{ url_for('api_ai_status')|tojson }});
+    const data=await response.json();
+    if(!response.ok) throw new Error(data.error||'Unable to load AI status.');
+    const active=data.active;
+    document.getElementById('active-ai-model').textContent=active
+      ? active.provider_name+' · '+active.model : 'No successful AI request yet';
+    const state=document.getElementById('active-ai-status');
+    state.textContent=active ? (active.status==='fallback'?'Fallback used':'Connected') : 'Not tested';
+    state.className='ai-status-pill '+(active ? (active.status==='fallback'?'status-fallback':'status-connected') : 'status-untested');
+    document.getElementById('last-ai-success').textContent=active?.at
+      ? new Date(active.at).toLocaleString()+' · '+active.latency_ms+' ms' : '—';
+    const list=document.getElementById('chat-provider-list');
+    list.replaceChildren();
+    data.providers.forEach(provider=>{
+      const item=document.createElement('span');
+      item.className='ai-chat-provider';
+      item.textContent=provider.name+' · '+provider.model+' · '+provider.status.replaceAll('_',' ');
+      list.appendChild(item);
+    });
+  }catch(error){
+    document.getElementById('active-ai-model').textContent='AI status unavailable';
+    document.getElementById('active-ai-status').textContent='Error';
+  }
+}
+refreshAIStatus();
+auto.checked = localStorage.getItem('hk_auto') === '1';
+auto.addEventListener('change', () => { localStorage.setItem('hk_auto', auto.checked ? '1' : '0'); if (!auto.checked && window.speechSynthesis) speechSynthesis.cancel(); });
+function speak(text){
+  if (!window.speechSynthesis) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text); u.lang = LANG; speechSynthesis.speak(u);
+}
+function bubble(text, cls){ const d=document.createElement('div'); d.className='bubble '+cls; d.textContent=text; log.appendChild(d); log.scrollTop=log.scrollHeight; return d; }
+function addListen(d, text){
+  if (!window.speechSynthesis) return;
+  const b=document.createElement('button'); b.type='button'; b.className='tts'; b.textContent='🔊 '+{{ t('listen')|tojson }};
+  b.onclick=()=>speak(text); d.appendChild(document.createElement('br')); d.appendChild(b);
+}
+async function ask(text){
+  bubble(text,'me'); q.value=''; send.disabled=true;
+  const wait = bubble({{ t('thinking')|tojson }},'bot');
+  try{
+    processing.textContent='Selecting the best available model…';
+    const planResponse=await fetch({{ url_for('api_ai_plan')|tojson }},{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':CSRF_TOKEN},
+      body:JSON.stringify({message:text,model:model.value})});
+    const plan=await planResponse.json();
+    if(!planResponse.ok) throw new Error(plan.error||'Could not select an AI model.');
+    processing.textContent='Processing with '+plan.provider_name+' – '+plan.model;
+    const r = await fetch({{ url_for('api_chat')|tojson }},{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':CSRF_TOKEN},
+      body:JSON.stringify({message:text,history:history,model:model.value,planned_provider:plan.provider})});
+    const j = await r.json();
+    if(!r.ok) throw new Error(j.error||'AI request failed.');
+    if(j.reply){
+      wait.textContent=j.reply;
+      const meta=document.createElement('small');
+      meta.className='ai-response-meta';
+      meta.textContent=j.provider_name+' · '+j.model+' · '+j.latency_ms+' ms'+
+        (j.fallback_used?' · Fallback from '+j.fallback_from_names.join(', '):'')+
+        (j.status_warning?' · '+j.status_warning:'');
+      wait.appendChild(document.createElement('br'));wait.appendChild(meta);
+      addListen(wait, j.reply);
+      processing.textContent=(j.fallback_used?'Fallback used. ':'Completed with ')+j.provider_name+' · '+j.model+' · '+j.latency_ms+' ms'+
+        (j.status_warning?' · '+j.status_warning:'');
+      history.push({role:'user',text:text},{role:'assistant',text:j.reply});
+      if(auto.checked) speak(j.reply);
+      refreshAIStatus();
+    }
+  }catch(e){
+    wait.textContent=String(e.message||e); wait.classList.add('err');
+    processing.textContent='Request failed. '+String(e.message||e);
+    document.getElementById('active-ai-status').textContent='Error';
+    document.getElementById('active-ai-status').className='ai-status-pill status-error';
+  }
+  send.disabled=false; q.focus(); log.scrollTop=log.scrollHeight;
+}
+form.addEventListener('submit',e=>{e.preventDefault(); const v=q.value.trim(); if(v) ask(v);});
+document.querySelectorAll('.qchip').forEach(c=>c.addEventListener('click',()=>ask(c.textContent)));
+setupMic(document.getElementById('mic'), q, ()=>{{ speech_code|tojson }},
+  {start:'ਬੋਲੋ', stop:'ਰੋਕੋ', recording:'ਤੁਹਾਡੀ ਆਵਾਜ਼ ਰਿਕਾਰਡ ਹੋ ਰਹੀ ਹੈ…',
+   processing:'ਆਵਾਜ਼ ਸਮਝੀ ਜਾ ਰਹੀ ਹੈ…', done:'ਤੁਹਾਡੀ ਗੱਲ ਲਿਖ ਕੇ ਭੇਜੀ ਜਾ ਰਹੀ ਹੈ…',
+   unsupported:'ਇਸ ਬ੍ਰਾਊਜ਼ਰ ਵਿੱਚ ਮਾਈਕ ਸਹਾਇਤਾ ਉਪਲਬਧ ਨਹੀਂ। Chrome ਵਿੱਚ ਖੋਲ੍ਹੋ।',
+   denied:'ਮਾਈਕ ਦੀ ਇਜਾਜ਼ਤ ਦਿਓ ਅਤੇ ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋ।',
+   failed:'ਆਵਾਜ਼ ਸਹੀ ਤਰ੍ਹਾਂ ਸਮਝ ਨਹੀਂ ਆਈ। ਦੁਬਾਰਾ ਬੋਲੋ।', empty:'ਕੋਈ ਆਵਾਜ਼ ਰਿਕਾਰਡ ਨਹੀਂ ਹੋਈ।'},
+  false, {{ url_for('voice_transcribe')|tojson }},
+  (transcript)=>{ q.focus(); q.setSelectionRange(q.value.length, q.value.length);
+    const status=document.getElementById('mic-status');
+    if(status) status.textContent='ਲਿਖੇ ਹੋਏ ਸ਼ਬਦ ਪਹਿਲਾਂ ਚੈੱਕ ਕਰੋ। ਗਲਤੀ ਹੋਵੇ ਤਾਂ ਠੀਕ ਕਰੋ, ਫਿਰ ਭੇਜੋ।'; });
+</script>
+{% endblock %}

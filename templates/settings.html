@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>⚙ {{ t('settings') }}</h1>
+{% if not is_owner %}<p class="muted">👪 {{ g.owner.name }}</p>{% endif %}
+<div class="card">
+  <form method="post">
+    <div class="grid">
+      <div><label>{{ t('name') }}</label><input name="name" value="{{ g.user.name }}" required></div>
+      <div><label>{{ t('phone') }}</label><input value="{{ g.user.phone }}" disabled></div>
+      <div><label>{{ t('village') }}</label><input name="village" value="{{ g.user.village }}"></div>
+      <div><label>{{ t('new_password') }}</label><input type="password" name="new_password" minlength="6" autocomplete="new-password" placeholder="••••••"></div>
+    </div>
+    {% if is_owner %}
+    <div style="margin:1rem 0;display:grid;gap:.6rem">
+      {% for name, label, val in [('sms_enabled','sms_toggle',g.user.sms_enabled),('weekly_sms','weekly_sms',g.user.weekly_sms),('weekly_wa','weekly_wa',g.user.weekly_wa)] %}
+      <label style="display:flex;gap:.6rem;align-items:center;font-size:1rem;color:var(--ink);font-weight:400">
+        <input type="checkbox" name="{{ name }}" style="width:22px;height:22px" {{ 'checked' if val }}> {{ t(label) }}</label>
+      {% endfor %}
+    </div>
+    <p class="muted" style="font-size:.85rem">SMS: <b>{{ sms_provider }}</b></p>
+    {% endif %}
+    <button>{{ t('save') }}</button>
+  </form>
+</div>
+
+{% if is_owner %}
+<div class="card">
+  <h2 style="margin-top:0">📩 {{ t('send_weekly') }}</h2>
+  <form method="post" action="{{ url_for('weekly_send') }}"><button class="sun">{{ t('send_weekly') }}</button></form>
+</div>
+<div class="card">
+  <h2 style="margin-top:0">👪 {{ t('family') }}</h2>
+  <label>{{ t('family_code') }}</label>
+  <div class="row"><span class="code">{{ g.user.invite_code }}</span>
+    <form method="post" action="{{ url_for('regenerate_code') }}"><button class="alt">⟳ {{ t('new_code') }}</button></form></div>
+  {% if members %}
+  <h2>{{ t('members') }}</h2>
+  {% for m in members %}
+  <div class="row" style="margin-bottom:.4rem"><div class="avatar" style="width:36px;height:36px;font-size:1rem">{{ m.name[:1]|upper }}</div>
+    <span><b>{{ m.name }}</b> <span class="muted">{{ m.phone }}</span></span>
+    <form method="post" action="{{ url_for('remove_member', uid=m.id) }}" style="margin-inline-start:auto" onsubmit="return confirm({{ t('confirm_delete')|tojson }})"><button class="danger">✕</button></form></div>
+  {% endfor %}
+  {% endif %}
+</div>
+{% endif %}
+<div class="row">
+  <a class="btn alt" href="{{ url_for('sms_history') }}">📨 {{ t('sms_log') }}</a>
+  <a class="btn alt" href="{{ url_for('export_csv') }}">⬇ {{ t('export') }}</a>
+  <a class="btn alt" data-logout href="{{ url_for('logout') }}">⎋ {{ t('logout') }}</a>
+</div>
+{% endblock %}

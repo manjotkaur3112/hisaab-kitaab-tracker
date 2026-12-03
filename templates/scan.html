@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>📷 {{ t('scan') }}</h1>
+<div class="card">
+  <p class="muted" style="margin-top:0">ਪੁਰਾਣੀ ਲਿਖਤ, ਹੱਥ-ਲਿਖਤ ਰਸੀਦਾਂ, ਕੈਸ਼ ਮੈਮੋ ਅਤੇ ਕਾਪੀ ਦੇ ਪੰਨੇ ਦੀ ਫ਼ੋਟੋ ਅੱਪਲੋਡ ਕਰੋ। AI ਸਿਰਲੇਖ, ਹਰ ਆਈਟਮ, ਮਾਤਰਾ, ਰੇਟ, ਰਕਮ ਅਤੇ ਕੁੱਲ ਪੜ੍ਹਨ ਦੀ ਕੋਸ਼ਿਸ਼ ਕਰੇਗਾ। ਸੇਵ ਕਰਨ ਤੋਂ ਪਹਿਲਾਂ ਹਰ ਨਤੀਜਾ ਜਾਂਚੋ।</p>
+  <form method="post" enctype="multipart/form-data" id="scan-form">
+    <div class="grid">
+      <div><label>{{ t('upload_photo') }}</label><input id="photo" type="file" name="photo" accept="image/jpeg,image/png,image/webp,image/gif" capture="environment" required></div>
+      <div><label>{{ t('crop') }} (ਮਜ਼ਦੂਰ ਲੇਜ਼ਰ ਲਈ ਵਿਕਲਪਿਕ)</label>
+        <select name="crop_id"><option value="">ਆਪਣੇ ਆਪ ਚੁਣੋ / ਲਾਗੂ ਨਹੀਂ</option>{% for c in crops %}<option value="{{ c.id }}">{{ crop_name(c) }} ({{ c.unit }})</option>{% endfor %}</select></div>
+      <div class="end"><button id="go">{{ t('extract') }}</button></div>
+    </div>
+    <p class="muted">ਵਧੀਆ ਨਤੀਜੇ ਲਈ ਪੂਰਾ ਪੰਨਾ ਫਰੇਮ ਵਿੱਚ ਰੱਖੋ, ਕੈਮਰਾ ਸਿੱਧਾ ਰੱਖੋ ਅਤੇ ਲਿਖਤ ਉੱਤੇ ਛਾਂ ਨਾ ਪੈਣ ਦਿਓ।</p>
+    <p class="muted" id="scan-status" role="status" aria-live="polite">{{ t('scan_photo_hint') }}</p>
+    <img id="preview" class="thumb" alt="Notebook photo preview" hidden>
+  </form>
+</div>
+<script>
+const photo=document.getElementById('photo'), preview=document.getElementById('preview'), statusEl=document.getElementById('scan-status');
+photo.addEventListener('change',()=>{
+  const f=photo.files && photo.files[0];
+  if(!f){preview.hidden=true;return;}
+  if(!['image/jpeg','image/png','image/webp','image/gif'].includes(f.type)){photo.value='';statusEl.textContent={{ t('scan_bad_type')|tojson }};preview.hidden=true;return;}
+  if(f.size>12*1024*1024){photo.value='';statusEl.textContent={{ t('scan_too_large')|tojson }};preview.hidden=true;return;}
+  preview.src=URL.createObjectURL(f);preview.hidden=false;statusEl.textContent=f.name+' · '+(f.size/1024/1024).toFixed(2)+' MB';
+});
+document.getElementById('scan-form').addEventListener('submit',()=>{const b=document.getElementById('go');b.disabled=true;b.textContent={{ t('scan_processing')|tojson }};});
+</script>
+{% endblock %}

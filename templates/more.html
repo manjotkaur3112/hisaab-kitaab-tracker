@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>☰ {{ t('more') }}</h1>
+<div class="tiles">
+  <a class="tile" href="{{ url_for('scan') }}"><b>📷</b>{{ t('scan') }}</a>
+  <a class="tile" href="{{ url_for('charts') }}"><b>📊</b>{{ t('charts') }}</a>
+  <a class="tile" href="{{ url_for('crops') }}"><b>🌱</b>{{ t('crops') }}</a>
+  <a class="tile" href="{{ url_for('report', print=1) }}" target="_blank"><b>📄</b>{{ t('report') }}</a>
+  <a class="tile" href="{{ url_for('sms_history') }}"><b>📨</b>{{ t('sms_log') }}</a>
+  <a class="tile" href="{{ url_for('offline') }}"><b>📴</b>{{ t('offline_entry') }}</a>
+  <a class="tile" href="{{ url_for('ai_status') }}"><b>🤖</b>AI workflow &amp; audit</a>
+  {% if g.user.id == g.owner.id %}<a class="tile" href="{{ url_for('ai_settings') }}"><b>🧠</b>AI model settings</a>{% endif %}
+  <a class="tile" href="{{ url_for('settings') }}"><b>⚙</b>{{ t('settings') }}</a>
+  <a class="tile" data-logout href="{{ url_for('logout') }}"><b>⎋</b>{{ t('logout') }}</a>
+</div>
+{% endblock %}

@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>📊 {{ t('charts') }}</h1>
+<div class="row" style="margin-bottom:1rem">
+  {% for key, label in [('week','this_week'),('month','this_month'),('all','all_time')] %}
+  <a class="btn {{ '' if period==key else 'alt' }}" href="{{ url_for('charts', p=key, crop=sel.id if sel) }}">{{ t(label) }}</a>
+  {% endfor %}
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">🏆 {{ t('top_pickers') }}</h2>
+  <form method="get" class="row" style="margin-bottom:.8rem">
+    <input type="hidden" name="p" value="{{ period }}">
+    <select name="crop" onchange="this.form.submit()" aria-label="{{ t('crop') }}" style="max-width:260px">
+      {% for c in crops %}<option value="{{ c.id }}" {{ 'selected' if sel and c.id==sel.id }}>{{ crop_name(c) }} ({{ c.unit }})</option>{% endfor %}
+    </select>
+  </form>
+  {% for name, v in top %}
+  <div class="brow"><span class="bl">{{ name }}</span><div class="bar"><i style="width:{{ (v/top_max*100)|round }}%"></i></div><b>{{ qty(v) }} {{ sel.unit if sel }}</b></div>
+  {% else %}<p class="muted">{{ t('no_data') }}</p>{% endfor %}
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">🌾 {{ t('crop_earnings') }}</h2>
+  {% for name, v in crop_rows %}
+  <div class="brow"><span class="bl">{{ name }}</span><div class="bar alt"><i style="width:{{ (v/crop_max*100)|round }}%"></i></div><b>{{ money(v) }}</b></div>
+  {% else %}<p class="muted">{{ t('no_data') }}</p>{% endfor %}
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">💸 {{ t('weekly_spend') }}</h2>
+  <div class="vbars">
+    {% for w in weeks %}
+    <div class="vcol" title="{{ t('cash') }} {{ money(w.cash) }} · {{ t('goods') }} {{ money(w.goods) }}">
+      <small>{{ money(w.total) if w.total else '' }}</small>
+      <div class="vbar" style="height:{{ w.h }}%"><i style="height:{{ w.cash_pct }}%"></i></div>
+      <small>{{ w.label }}</small>
+    </div>
+    {% endfor %}
+  </div>
+  <p class="muted" style="font-size:.85rem;margin-bottom:0"><span class="dot g"></span> {{ t('cash') }} &nbsp; <span class="dot s"></span> {{ t('goods') }}</p>
+</div>
+{% endblock %}

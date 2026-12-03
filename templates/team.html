@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>👥 {{ t('team') }}</h1>
+<p class="muted" style="margin-top:0">{{ t('team_help') }}</p>
+{% if workers %}
+<form method="post">
+  <div class="card"><div class="grid">
+    <div><label>{{ t('date') }}</label><input type="date" name="date" value="{{ today }}" required></div>
+    <div><label>{{ t('crop') }}</label>
+      <select name="crop_id" id="crop">{% for c in crops %}<option value="{{ c.id }}" data-rate="{{ c.default_rate }}">{{ crop_name(c) }} ({{ c.unit }})</option>{% endfor %}</select></div>
+    <div><label>{{ t('rate') }}</label><input type="number" step="any" min="0" name="rate" id="rate" inputmode="decimal" required></div>
+  </div></div>
+  <div class="tbl"><table class="rtable">
+    <thead><tr><th>{{ t('workers') }}</th><th>{{ t('quantity') }}</th><th>{{ t('cash') }} (₹)</th></tr></thead>
+    <tbody>{% for w in workers %}
+    <tr><td data-label="{{ t('name') }}"><b>{{ w.name }}</b></td>
+        <td data-label="{{ t('quantity') }}"><input type="number" step="any" min="0" name="q_{{ w.id }}" inputmode="decimal" aria-label="{{ w.name }} {{ t('quantity') }}"></td>
+        <td data-label="{{ t('cash') }}"><input type="number" step="any" min="0" name="c_{{ w.id }}" inputmode="decimal" aria-label="{{ w.name }} {{ t('cash') }}"></td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  <p><button>✔ {{ t('save') }}</button></p>
+</form>
+<script>
+const crop = document.getElementById('crop'), rate = document.getElementById('rate');
+function fillRate(){ const o = crop.options[crop.selectedIndex]; if(o) rate.value = o.dataset.rate; }
+crop.addEventListener('change', fillRate); fillRate();
+</script>
+{% else %}<p class="muted">{{ t('no_workers') }}</p>{% endif %}
+{% endblock %}

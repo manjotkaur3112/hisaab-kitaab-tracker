@@ -1,0 +1,27 @@
+<div class="ai-provider-grid" id="ai-provider-grid">
+  {% for provider in provider_statuses %}
+  <article class="card ai-provider-card" id="provider-card-{{ provider.id }}">
+    <div class="ai-provider-heading">
+      <div class="ai-provider-icon">{{ {'gemini':'✦','openai':'◉','ollama':'⌂'}[provider.id] }}</div>
+      <div><h2>{{ provider.name }}</h2><p>{{ provider.model }}</p></div>
+      <span class="ai-status-pill status-{{ provider.status }}" id="provider-status-{{ provider.id }}">
+        {{ provider.status|replace('_',' ')|title }}
+      </span>
+    </div>
+    <div class="ai-provider-facts">
+      <span>Configuration <b>{{ 'Configured' if provider.configured else 'Not configured' }}</b></span>
+      <span>Availability <b>{{ 'Enabled' if provider.enabled else 'Disabled' }}</b></span>
+      <span>Last successful <b id="provider-success-{{ provider.id }}">{{ provider.last_success_at.strftime('%d %b %Y %H:%M') if provider.last_success_at else 'Not tested' }}</b></span>
+      <span>Last response <b id="provider-latency-{{ provider.id }}">{{ (provider.last_latency_ms|string) ~ ' ms' if provider.last_latency_ms is not none else '—' }}</b></span>
+      {% if provider.tested_model %}<span>Last tested model <b>{{ provider.tested_model }}</b></span>{% endif %}
+    </div>
+    <p class="ai-provider-error" id="provider-error-{{ provider.id }}" {{ 'hidden' if not provider.last_error }}>{{ provider.last_error }}</p>
+    {% if is_owner and allow_tests %}
+    <button type="button" class="btn alt ai-test-button" data-provider="{{ provider.id }}" {{ 'disabled' if not provider.configured }}>
+      Test connection
+    </button>
+    <span class="ai-test-result" id="provider-test-{{ provider.id }}" role="status"></span>
+    {% endif %}
+  </article>
+  {% endfor %}
+</div>

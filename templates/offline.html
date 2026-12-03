@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>📴 {{ t('offline_entry') }}</h1>
+<p class="muted" style="margin-top:0">{{ t('offline_banner') }}</p>
+<div class="card">
+  <div class="grid">
+    <div><label>&nbsp;</label><select id="type"><option value="entry">{{ t('entries') }}</option><option value="payment">{{ t('payments') }}</option></select></div>
+    <div><label>{{ t('workers') }}</label><select id="worker"></select></div>
+    <div><label>{{ t('date') }}</label><input type="date" id="date"></div>
+    <div class="f-entry"><label>{{ t('crop') }}</label><select id="crop"></select></div>
+    <div class="f-entry"><label>{{ t('quantity') }}</label><input type="number" step="any" min="0" id="quantity" inputmode="decimal"></div>
+    <div class="f-entry"><label>{{ t('rate') }}</label><input type="number" step="any" min="0" id="rate" inputmode="decimal"></div>
+    <div class="f-pay"><label>{{ t('amount') }}</label><input type="number" step="any" min="0" id="amount" inputmode="decimal"></div>
+    <div class="f-pay"><label>&nbsp;</label><select id="kind"><option value="cash">{{ t('cash') }}</option><option value="goods">{{ t('goods') }}</option></select></div>
+    <div class="f-pay"><label>{{ t('item') }}</label><input id="item"></div>
+    <div class="end"><button id="add" type="button">＋ {{ t('save') }}</button></div>
+  </div>
+</div>
+<h2>{{ t('pending') }} (<span id="count">0</span>)</h2>
+<div id="list"></div>
+<p><button id="sync" type="button" class="sun">⟳ {{ t('sync_now') }}</button></p>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  const $ = id => document.getElementById(id);
+  const boot = HK.data();
+  const fill = (sel, items, label) => { sel.innerHTML = ''; items.forEach(i => { const o = document.createElement('option'); o.value = i.id; o.textContent = label(i); o.dataset.rate = i.rate || ''; sel.appendChild(o); }); };
+  fill($('worker'), boot.workers, w => w.name);
+  fill($('crop'), boot.crops, c => c.name + ' (' + c.unit + ')');
+  $('date').value = new Date().toISOString().slice(0, 10);
+  function toggle() { const e = $('type').value === 'entry'; document.querySelectorAll('.f-entry').forEach(x => x.style.display = e ? '' : 'none'); document.querySelectorAll('.f-pay').forEach(x => x.style.display = e ? 'none' : ''); }
+  function rate() { const o = $('crop').options[$('crop').selectedIndex]; if (o) $('rate').value = o.dataset.rate; }
+  $('type').addEventListener('change', toggle); $('crop').addEventListener('change', rate); toggle(); rate();
+  function draw() {
+    const q = HK.queue(); $('count').textContent = q.length; const L = $('list'); L.innerHTML = '';
+    const names = {}; boot.workers.forEach(w => names[w.id] = w.name);
+    q.forEach(it => { const d = document.createElement('div'); d.className = 'card'; d.style.padding = '.6rem .9rem';
+      d.textContent = (names[it.worker_id] || '?') + ' · ' + it.date + ' · ' + (it.type === 'entry' ? it.quantity + ' × ₹' + it.rate : '₹' + it.amount + ' ' + (it.item || '')); L.appendChild(d); });
+  }
+  HK.onchange(draw); draw();
+  $('add').addEventListener('click', function () {
+    if (!$('worker').value) return;
+    const base = { type: $('type').value, worker_id: +$('worker').value, date: $('date').value };
+    if (base.type === 'entry') { if (!(+$('quantity').value > 0)) return; Object.assign(base, { crop_id: +$('crop').value, quantity: +$('quantity').value, rate: +$('rate').value }); $('quantity').value = ''; }
+    else { if (!(+$('amount').value > 0)) return; Object.assign(base, { amount: +$('amount').value, kind: $('kind').value, item: $('item').value }); $('amount').value = ''; $('item').value = ''; }
+    HK.push(base); draw();
+  });
+  $('sync').addEventListener('click', () => HK.sync().then(draw));
+});
+</script>
+{% endblock %}

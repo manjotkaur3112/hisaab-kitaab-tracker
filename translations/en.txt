@@ -1,0 +1,147 @@
+Hisaab Kitaab
+Worker accounts made simple
+Home
+Crops
+Scan
+Voice
+Ask AI
+Workers
+Add worker
+Name
+Phone
+Village
+Save
+Delete
+Back
+Quantity
+Earned
+Given
+Balance
+To pay worker
+Worker owes you
+Add picking entry
+Add payment / goods
+Date
+Crop
+Rate (₹)
+Amount (₹)
+Cash
+Goods from shop
+Item
+Shop
+Picking entries
+Payments & goods
+Nothing here yet.
+Hisaab slip
+Print / Save PDF
+Total
+Add crop
+Unit
+Delete this? It cannot be undone.
+Saved.
+Notebook photo
+Read photo
+Take a clear photo of your notebook page. Check the data before saving.
+Check the data
+Fix mistakes. Clear a name to skip that row. Nothing is saved until you confirm.
+Confirm & save
+Original
+No workers yet. Add your first worker above.
+Ask about your accounts
+Ask in any language. Type or speak.
+Type your question…
+Send
+Thinking…
+Speak
+Stop
+Voice input is not supported in this browser. Use Chrome or Edge.
+Microphone permission denied. Please allow it.
+Add entries by voice
+Press Speak, say what happened, then press Understand. You check everything before saving.
+Sukhdev picked 40 kg today, gave him ₹200 cash
+What you said (editable)
+Understand
+Speaking language
+How much do I owe Sukhdev?
+Who picked the most this week?
+How much goods have I given in total?
+Login
+Register
+Logout
+Password
+Create your account
+Already have an account?
+New here?
+Wrong phone number or password.
+Enter a valid 10-digit mobile number.
+Password must be at least 6 characters.
+This phone number is already registered.
+Welcome
+Send SMS to workers when I add their details
+SMS sent to worker.
+SMS could not be sent.
+SMS is not set up. Saved in SMS history.
+Send balance by SMS
+SMS history
+Settings
+Download my data (CSV)
+Team entry
+Enter each worker's quantity and cash. Leave blank to skip.
+Forgot password?
+Reset password
+Send reset link by SMS
+If this number is registered, a reset link was sent by SMS.
+This link is invalid or expired.
+New password
+Password changed. Please login.
+Weekly report by SMS
+Weekly report by WhatsApp
+Send weekly reports now
+This week
+WhatsApp
+Charts
+Top pickers
+Weekly spending
+Earnings by crop
+This month
+All time
+Settle account
+Settle the full account? The balance becomes zero and a final slip is made.
+Settled
+Past settlements
+Final payment
+Full report (PDF)
+Offline entry
+No internet. You can still add entries; they sync later.
+Waiting to sync
+Sync now
+Family / village sharing
+Your family code
+Family code (optional, to join an account)
+Members
+Family code not found.
+New code
+Listen
+Speak answers automatically
+More
+Weekly reports sent
+Download receipt image
+Share receipt image
+Receipt image downloaded.
+Receipt image shared.
+Image sharing is unavailable here. The image was downloaded instead.
+Could not create the receipt image. Please try again.
+Press the microphone to record, then stop to transcribe.
+Recording…
+Converting speech to text…
+Speech transcribed. Press Understand to continue.
+Could not transcribe audio. Please try again.
+No audio was recorded.
+Unsupported audio format.
+Audio must be smaller than 10 MB.
+Write your entry here or speak using the microphone…
+Choose a photo. Maximum size: 12 MB.
+Choose a JPG, PNG, WEBP or GIF image.
+Photo must be smaller than 12 MB.
+Reading your photo…
+Please choose a notebook photo first.

@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>🌱 {{ t('crops') }}</h1>
+<details class="card">
+  <summary>＋ {{ t('add_crop') }}</summary>
+  <form method="post">
+    <div class="grid">
+      <div><label>{{ t('name') }}</label><input name="name" required></div>
+      <div><label>{{ t('unit') }}</label><input name="unit" value="kg" list="units" required></div>
+      <div><label>{{ t('rate') }}</label><input type="number" step="any" min="0" name="rate" inputmode="decimal" required></div>
+      <div class="end"><button>{{ t('add_crop') }}</button></div>
+    </div>
+    <datalist id="units"><option value="kg"><option value="quintal"><option value="bag"><option value="crate"><option value="acre"><option value="bigha"><option value="ton"><option value="piece"></datalist>
+  </form>
+</details>
+<div class="tbl"><table class="rtable">
+  <thead><tr><th>{{ t('crop') }}</th><th>{{ t('unit') }}</th><th>{{ t('rate') }}</th><th></th></tr></thead>
+  <tbody>{% for c in crops %}
+  <tr>
+    <td data-label="{{ t('crop') }}"><b>{{ crop_name(c) }}</b></td>
+    <td data-label="{{ t('unit') }}"><input form="u{{ c.id }}" name="unit" value="{{ c.unit }}" aria-label="{{ t('unit') }}"></td>
+    <td data-label="{{ t('rate') }}"><input form="u{{ c.id }}" type="number" step="any" min="0" name="rate" value="{{ c.default_rate }}" inputmode="decimal" aria-label="{{ t('rate') }}"></td>
+    <td class="n act"><div class="row"><button form="u{{ c.id }}">{{ t('save') }}</button><button form="d{{ c.id }}" class="danger" aria-label="{{ t('delete') }}">✕</button></div></td>
+  </tr>{% endfor %}</tbody>
+</table></div>
+{% for c in crops %}
+<form id="u{{ c.id }}" method="post" action="{{ url_for('update_crop', cid=c.id) }}"></form>
+<form id="d{{ c.id }}" method="post" action="{{ url_for('delete_crop', cid=c.id) }}" onsubmit="return confirm({{ t('confirm_delete')|tojson }})"></form>
+{% endfor %}
+{% endblock %}

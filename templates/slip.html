@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="noprint row receipt-actions">
+  <a class="btn alt" href="{{ url_for('worker_detail', wid=w.id) }}">{{ t('back') }}</a>
+  <button type="button" class="alt" id="download-receipt">{{ t('download_image') }}</button>
+  <button type="button" id="share-receipt">{{ t('share_image') }}</button>
+  <button onclick="window.print()">🖨 {{ t('print') }}</button>
+</div>
+<p id="receipt-status" class="receipt-status noprint" role="status" aria-live="polite"></p>
+<article class="slip receipt" id="receipt-card">
+  <header class="receipt-head">
+    <span class="receipt-brand">{{ t('app_name') }}</span>
+    <h1>{{ t('slip') }}</h1>
+    <p>{{ g.owner.name }} · {{ today }}</p>
+    {% if settlement %}<span class="receipt-settled">✔ {{ t('settled') }} · {{ settlement.date.strftime('%d-%m-%Y') }}</span>{% endif %}
+  </header>
+  <section class="receipt-worker">
+    <h2>{{ w.name }}</h2>
+    <p>{% if w.village %}{{ w.village }}{% endif %}{% if w.village and w.phone %} · {% endif %}{% if w.phone %}{{ w.phone }}{% endif %}</p>
+  </section>
+  <section class="receipt-section">
+    <h2>{{ t('entries') }}</h2>
+    <div class="receipt-table-wrap"><table class="receipt-table">
+    <tr><th>{{ t('date') }}</th><th>{{ t('crop') }}</th><th class="n">{{ t('quantity') }}</th><th class="n">{{ t('rate') }}</th><th class="n">{{ t('total') }}</th></tr>
+    {% for e in entries %}
+    <tr><td>{{ e.date.strftime('%d-%m-%Y') }}</td><td>{{ crop_name(e.crop) }}</td><td class="n">{{ qty(e.quantity) }}</td>
+        <td class="n">{{ money(e.rate) }}</td><td class="n">{{ money(e.total) }}</td></tr>
+    {% endfor %}
+    <tr class="receipt-total"><th colspan="2">{{ t('total') }}</th><th class="n">{{ qty(total_qty) }}</th><th></th><th class="n">{{ money(earned) }}</th></tr>
+    </table></div>
+  </section>
+  <section class="receipt-section">
+    <h2>{{ t('payments') }}</h2>
+    <div class="receipt-table-wrap"><table class="receipt-table">
+    <tr><th>{{ t('date') }}</th><th>{{ t('item') }}</th><th class="n">{{ t('amount') }}</th></tr>
+    {% for p in payments %}
+    <tr><td>{{ p.date.strftime('%d-%m-%Y') }}</td>
+        <td>{{ t('cash') if p.kind=='cash' else t('goods') }} {{ p.item }} {{ p.shop }}{% if p.note=='settlement' %} <b>({{ t('final_payment') }})</b>{% endif %}</td>
+        <td class="n">{{ money(p.amount) }}</td></tr>
+    {% endfor %}
+    <tr class="receipt-total"><th colspan="2">{{ t('paid') }}</th><th class="n">{{ money(paid) }}</th></tr>
+    </table></div>
+  </section>
+  <footer class="receipt-balance">
+    <span>{{ t('to_pay') if bal>=0 else t('to_take') }}</span>
+    <strong>{{ money(bal|abs) }}</strong>
+  </footer>
+  <p class="receipt-footer">{{ t('app_name') }} · {{ today }}</p>
+</article>
+<script id="receipt-data" type="application/json">
+{
+  "brand": {{ t('app_name')|tojson }},
+  "title": {{ t('slip')|tojson }},
+  "owner": {{ g.owner.name|tojson }},
+  "worker": {{ w.name|tojson }},
+  "village": {{ (w.village or '')|tojson }},
+  "phone": {{ (w.phone or '')|tojson }},
+  "date": {{ today|tojson }},
+  "settled": {{ (t('settled') if settlement else '')|tojson }},
+  "entriesLabel": {{ t('entries')|tojson }},
+  "dateLabel": {{ t('date')|tojson }},
+  "cropLabel": {{ t('crop')|tojson }},
+  "quantityLabel": {{ t('quantity')|tojson }},
+  "rateLabel": {{ t('rate')|tojson }},
+  "totalLabel": {{ t('total')|tojson }},
+  "paidLabel": {{ t('paid')|tojson }},
+  "paymentsLabel": {{ t('payments')|tojson }},
+  "itemLabel": {{ t('item')|tojson }},
+  "amountLabel": {{ t('amount')|tojson }},
+  "noDataLabel": {{ t('no_data')|tojson }},
+  "balanceLabel": {{ (t('to_pay') if bal >= 0 else t('to_take'))|tojson }},
+  "totalQty": {{ qty(total_qty)|tojson }},
+  "earned": {{ money(earned)|tojson }},
+  "paid": {{ money(paid)|tojson }},
+  "balance": {{ money(bal|abs)|tojson }},
+  "downloadedMessage": {{ t('image_downloaded')|tojson }},
+  "sharedMessage": {{ t('image_shared')|tojson }},
+  "shareUnavailableMessage": {{ t('share_unavailable')|tojson }},
+  "imageFailedMessage": {{ t('receipt_image_failed')|tojson }},
+  "entries": [
+    {% for e in entries %}
+    {"date": {{ e.date.strftime('%d-%m-%Y')|tojson }},
+     "crop": {{ crop_name(e.crop)|tojson }},
+     "quantity": {{ (qty(e.quantity) ~ (' ' ~ e.crop.unit if e.crop and e.crop.unit else ''))|tojson }},
+     "rate": {{ money(e.rate)|tojson }}, "total": {{ money(e.total)|tojson }}}{% if not loop.last %},{% endif %}
+    {% endfor %}
+  ],
+  "payments": [
+    {% for p in payments %}
+    {"date": {{ p.date.strftime('%d-%m-%Y')|tojson }},
+     "item": {{ ((t('cash') if p.kind == 'cash' else t('goods')) ~ (' ' ~ p.item if p.item else '') ~ (' · ' ~ p.shop if p.shop else '') ~ (' (' ~ t('final_payment') ~ ')' if p.note == 'settlement' else ''))|tojson }},
+     "amount": {{ money(p.amount)|tojson }}}{% if not loop.last %},{% endif %}
+    {% endfor %}
+  ]
+}
+</script>
+<script src="{{ url_for('static', filename='receipt.js') }}" defer></script>
+{% if request.args.get('print') %}<script>window.addEventListener('load',()=>setTimeout(()=>window.print(),400))</script>{% endif %}
+{% endblock %}

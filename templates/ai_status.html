@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="hero"><div class="eyebrow">SYSTEM HEALTH</div><h1>🤖 AI workflow &amp; audit</h1><p>Provider routing, recent requests, validation outcomes and safe diagnostics</p></div>
+<div class="stats">
+  <div class="stat"><small>Selection mode</small><b>{{ 'Automatic' if routing.mode=='auto' else 'Preferred provider' }}</b></div>
+  <div class="stat sun"><small>Fallback priority</small><b>{% for item in routing.fallback_order %}{{ provider_names[item] }}{% if not loop.last %} → {% endif %}{% endfor %}</b></div>
+  <div class="stat"><small>Recent records</small><b>{{ rows|length }}</b></div>
+</div>
+<div class="card">
+  <div class="ai-audit-heading"><div><h2>AI provider status</h2><p class="muted">Configured, enabled and tested states are reported separately.</p></div>
+    {% if is_owner %}<a class="btn alt" href="{{ url_for('ai_settings') }}">⚙ AI settings</a>{% endif %}</div>
+  {% include "_ai_providers.html" %}
+</div>
+<div class="card">
+  <h2>Recent AI execution records</h2>
+  {% if rows %}
+  <div class="tablewrap"><table><thead><tr><th>Time</th><th>Provider / model</th><th>Status</th><th>Latency</th><th>Estimated tokens</th><th>Error</th></tr></thead><tbody>
+  {% for r in rows %}<tr>
+    <td>{{ r.created_at.strftime('%d %b %H:%M') if r.created_at else '—' }}</td>
+    <td>{{ r.provider }}<br><small>{{ r.model }}</small></td>
+    <td><span class="status {{ 'good' if r.status=='success' else 'bad' }}">{{ r.status }}</span></td>
+    <td>{{ r.latency_ms }} ms</td>
+    <td>{{ r.input_tokens_est + r.output_tokens_est }}</td>
+    <td class="error-cell">{{ r.error or '—' }}</td>
+  </tr>{% endfor %}
+  </tbody></table></div>
+  {% else %}<p class="muted">No AI calls recorded yet. Use notebook scan or AI chat to create an execution record.</p>{% endif %}
+</div>
+{% endblock %}

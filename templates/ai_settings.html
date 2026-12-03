@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="hero ai-dashboard-hero">
+  <div class="eyebrow">AI CONTROL CENTER</div>
+  <h1>🤖 AI model settings</h1>
+  <p>Manage providers, automatic routing and fallback priorities.</p>
+</div>
+<div class="card ai-safety-note">
+  API credentials remain in the server's local environment and are never shown here. “Connected” is shown only after a real provider request succeeds.
+</div>
+<form method="post" action="{{ url_for('ai_settings') }}" class="ai-settings-form">
+  <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+  <section class="card">
+    <h2 class="ai-section-title">Provider configuration</h2>
+    {% include "_ai_providers.html" %}
+  </section>
+  <section class="card ai-routing">
+    <h2 class="ai-section-title">Routing preferences</h2>
+    <div class="grid">
+      <div>
+        <label for="ai-mode">Selection mode</label>
+        <select id="ai-mode" name="mode">
+          <option value="auto" {{ 'selected' if routing.mode=='auto' }}>Automatic · choose by task</option>
+          <option value="preferred" {{ 'selected' if routing.mode=='preferred' }}>Preferred provider first</option>
+        </select>
+      </div>
+      <div>
+        <label for="preferred-provider">Preferred provider</label>
+        <select id="preferred-provider" name="preferred_provider">
+          {% for provider in provider_statuses %}
+          <option value="{{ provider.id }}" {{ 'selected' if routing.preferred_provider==provider.id }} {{ 'disabled' if not provider.configured }}>{{ provider.name }} · {{ provider.model }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+    <h3>Fallback priority</h3>
+    <p class="muted">Choose the order to try providers after the selected model fails. Disabled or unconfigured providers are skipped.</p>
+    <div class="ai-priority-grid">
+      {% for index in range(3) %}
+      <div><label for="fallback-{{ index }}">Priority {{ index + 1 }}</label>
+        <select id="fallback-{{ index }}" name="fallback_order">
+          {% for provider in provider_statuses %}
+          <option value="{{ provider.id }}" {{ 'selected' if routing.fallback_order[index]==provider.id }}>{{ provider.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      {% endfor %}
+    </div>
+    <h3>Enabled providers</h3>
+    <div class="ai-enabled-list">
+      {% for provider in provider_statuses %}
+      <label><input type="checkbox" name="enabled_providers" value="{{ provider.id }}" {{ 'checked' if provider.enabled }} {{ 'disabled' if not provider.configured }}>
+        <span>{{ provider.name }} <small>{{ 'Configured' if provider.configured else 'Not configured' }}</small></span></label>
+      {% endfor %}
+    </div>
+    <button type="submit">Save AI settings</button>
+  </section>
+</form>
+<div class="card">
+  <a class="btn alt" href="{{ url_for('ai_status') }}">View AI request audit →</a>
+</div>
+<script>
+const AI_CSRF_TOKEN = {{ csrf_token()|tojson }};
+document.querySelectorAll('.ai-test-button').forEach(button => {
+  button.addEventListener('click', async () => {
+    const provider = button.dataset.provider;
+    const result = document.getElementById('provider-test-' + provider);
+    button.disabled = true;
+    result.textContent = 'Testing connection…';
+    try {
+      const response = await fetch({{ url_for('api_ai_test', provider='__provider__')|tojson }}.replace('__provider__', provider), {
+        method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRF-Token': AI_CSRF_TOKEN}, body: '{}'
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Connection test failed.');
+      result.textContent = 'Connected · ' + data.model + ' · ' + data.latency_ms + ' ms' +
+        (data.status_warning ? ' · ' + data.status_warning : '');
+      window.setTimeout(() => window.location.reload(), 1600);
+    } catch (error) {
+      result.textContent = error.message;
+      window.setTimeout(() => window.location.reload(), 1600);
+    } finally {
+      button.disabled = false;
+    }
+  });
+});
+</script>
+{% endblock %}

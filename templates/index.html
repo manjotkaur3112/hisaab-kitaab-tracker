@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="hero"><h1>{{ t('welcome') }}, {{ g.user.name }} 👋</h1><p>{{ t('tagline') }}</p></div>
+
+<div class="stats">
+  <div class="stat"><small>{{ t('earned') }}</small><b>{{ money(totals.earned) }}</b></div>
+  <div class="stat"><small>{{ t('paid') }}</small><b>{{ money(totals.paid) }}</b></div>
+  <div class="stat sun"><small>{{ t('balance') }}</small><b>{{ money(totals.balance) }}</b></div>
+</div>
+
+{% if workers %}<p><a class="btn sun" href="{{ url_for('team') }}">👥 {{ t('team') }}</a></p>{% endif %}
+<details class="card" {{ 'open' if not workers }}>
+  <summary>👷 {{ t('add_worker') }}</summary>
+  <form method="post" action="{{ url_for('add_worker') }}">
+    <div class="grid">
+      <div><label>{{ t('name') }}</label><input name="name" required></div>
+      <div><label>{{ t('phone') }} (SMS)</label><input name="phone" type="tel" inputmode="numeric" maxlength="14"></div>
+      <div><label>{{ t('village') }}</label><input name="village"></div>
+      <div class="end"><button>{{ t('save') }}</button></div>
+    </div>
+  </form>
+</details>
+
+<h2>{{ t('workers') }} ({{ workers|length }})</h2>
+{% if workers %}
+<input id="search" type="search" placeholder="🔍 {{ t('name') }}" style="margin-bottom:.8rem" aria-label="{{ t('name') }}">
+<div class="wgrid" id="wlist">
+  {% for w in workers %}
+  <a class="wcard" href="{{ url_for('worker_detail', wid=w.id) }}" data-name="{{ w.name|lower }}">
+    <div class="avatar">{{ w.name[:1]|upper }}</div>
+    <div class="info"><b>{{ w.name }}</b>
+      <small>{{ w.village or '' }}{% if w.village and w.phone %} · {% endif %}{% if w.phone %}📞 {{ w.phone }}{% endif %}</small><br>
+      <small>{{ t('earned') }} {{ money(w.earned) }} · {{ t('paid') }} {{ money(w.paid) }}</small></div>
+    <span class="chip {{ 'pos' if w.balance>=0 else 'neg' }}">{{ money(w.balance) }}</span>
+  </a>
+  {% endfor %}
+</div>
+<script>
+document.getElementById('search').addEventListener('input', e => {
+  const q = e.target.value.trim().toLowerCase();
+  document.querySelectorAll('#wlist .wcard').forEach(c => c.style.display = c.dataset.name.includes(q) ? '' : 'none');
+});
+</script>
+{% else %}<p class="muted">{{ t('no_workers') }}</p>{% endif %}
+{% endblock %}

@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card">
+  <div class="whead">
+    <div class="avatar">{{ w.name[:1]|upper }}</div>
+    <div style="flex:1;min-width:160px"><h1 style="margin:0">{{ w.name }}</h1>
+      <span class="muted">{{ w.village }}</span>
+      {% if w.phone %}<a href="tel:{{ w.phone }}" style="margin-inline-start:.5rem">📞 {{ w.phone }}</a>{% endif %}</div>
+    <a class="btn alt" href="{{ url_for('worker_slip', wid=w.id) }}" target="_blank">🧾 {{ t('slip') }}</a>
+    <a class="btn alt" href="{{ url_for('worker_slip', wid=w.id, print=1) }}" target="_blank">📄 PDF</a>
+  </div>
+  <form method="post" action="{{ url_for('update_phone', wid=w.id) }}" class="row" style="margin-top:.8rem">
+    <input name="phone" type="tel" inputmode="numeric" maxlength="14" value="{{ w.phone }}" placeholder="{{ t('phone') }}" style="flex:1;min-width:150px" aria-label="{{ t('phone') }}">
+    <button class="alt">{{ t('save') }}</button>
+  </form>
+  {% if w.phone %}
+  <div class="row" style="margin-top:.7rem">
+    <a class="btn alt" href="{{ url_for('worker_slip', wid=w.id) }}" target="_blank" rel="noopener">🟢 {{ t('share_image') }}</a>
+  </div>
+  {% endif %}
+</div>
+
+<div class="stats">
+  <div class="stat"><small>{{ t('quantity') }}</small><b>{{ qty(w.quantity) }}</b></div>
+  <div class="stat"><small>{{ t('earned') }}</small><b>{{ money(w.earned) }}</b></div>
+  <div class="stat"><small>{{ t('cash') }}</small><b>{{ money(w.cash_paid) }}</b></div>
+  <div class="stat"><small>{{ t('goods') }}</small><b>{{ money(w.goods_paid) }}</b></div>
+  <div class="stat {{ 'sun' if w.balance>=0 else 'red' }}"><small>{{ t('to_pay') if w.balance>=0 else t('to_take') }}</small>
+    <b class="{{ 'pos' if w.balance>=0 else 'neg' }}">{{ money(w.balance|abs) }}</b></div>
+</div>
+
+<details class="card" open>
+  <summary>🧺 {{ t('add_entry') }}</summary>
+  <form method="post" action="{{ url_for('add_entry', wid=w.id) }}">
+    <div class="grid">
+      <div><label>{{ t('date') }}</label><input type="date" name="date" value="{{ today }}" required></div>
+      <div><label>{{ t('crop') }}</label>
+        <select name="crop_id" id="crop">{% for c in crops %}<option value="{{ c.id }}" data-rate="{{ c.default_rate }}">{{ crop_name(c) }} ({{ c.unit }})</option>{% endfor %}</select></div>
+      <div><label>{{ t('quantity') }}</label><input type="number" step="any" min="0" name="quantity" inputmode="decimal" required></div>
+      <div><label>{{ t('rate') }}</label><input type="number" step="any" min="0" name="rate" id="rate" inputmode="decimal" required></div>
+      <div class="end"><button>{{ t('save') }}</button></div>
+    </div>
+  </form>
+</details>
+
+<details class="card">
+  <summary>💵 {{ t('add_payment') }}</summary>
+  <form method="post" action="{{ url_for('add_payment', wid=w.id) }}">
+    <div class="grid">
+      <div><label>{{ t('date') }}</label><input type="date" name="date" value="{{ today }}" required></div>
+      <div><label>&nbsp;</label><select name="kind" id="kind"><option value="cash">{{ t('cash') }}</option><option value="goods">{{ t('goods') }}</option></select></div>
+      <div><label>{{ t('amount') }}</label><input type="number" step="any" min="0" name="amount" inputmode="decimal" required></div>
+      <div class="goods"><label>{{ t('item') }}</label><input name="item"></div>
+      <div class="goods"><label>{{ t('shop') }}</label><input name="shop"></div>
+      <div class="end"><button>{{ t('save') }}</button></div>
+    </div>
+  </form>
+</details>
+
+<h2>{{ t('entries') }}</h2>
+{% if w.open_entries %}
+<div class="tbl"><table class="rtable">
+  <thead><tr><th>{{ t('date') }}</th><th>{{ t('crop') }}</th><th class="n">{{ t('quantity') }}</th><th class="n">{{ t('rate') }}</th><th class="n">{{ t('total') }}</th><th></th></tr></thead>
+  <tbody>{% for e in w.open_entries|reverse %}
+  <tr><td data-label="{{ t('date') }}">{{ e.date.strftime('%d-%m-%Y') }}</td><td data-label="{{ t('crop') }}">{{ crop_name(e.crop) }}</td>
+      <td class="n" data-label="{{ t('quantity') }}">{{ qty(e.quantity) }} {{ e.crop.unit if e.crop }}</td>
+      <td class="n" data-label="{{ t('rate') }}">{{ money(e.rate) }}</td><td class="n" data-label="{{ t('total') }}"><b>{{ money(e.total) }}</b></td>
+      <td class="n act"><form method="post" action="{{ url_for('delete_entry', eid=e.id) }}" onsubmit="return confirm({{ t('confirm_delete')|tojson }})"><button class="danger" aria-label="{{ t('delete') }}">✕</button></form></td></tr>
+  {% endfor %}</tbody>
+</table></div>
+{% else %}<p class="muted">{{ t('no_data') }}</p>{% endif %}
+
+<h2>{{ t('payments') }}</h2>
+{% if w.open_payments %}
+<div class="tbl"><table class="rtable">
+  <thead><tr><th>{{ t('date') }}</th><th>{{ t('item') }}</th><th class="n">{{ t('amount') }}</th><th></th></tr></thead>
+  <tbody>{% for p in w.open_payments|reverse %}
+  <tr><td data-label="{{ t('date') }}">{{ p.date.strftime('%d-%m-%Y') }}</td>
+      <td data-label="{{ t('item') }}"><span class="kind {{ p.kind }}">{{ t('cash') if p.kind=='cash' else t('goods') }}</span> {{ p.item }}{% if p.shop %} <span class="muted">({{ p.shop }})</span>{% endif %}</td>
+      <td class="n" data-label="{{ t('amount') }}"><b>{{ money(p.amount) }}</b></td>
+      <td class="n act"><form method="post" action="{{ url_for('delete_payment', pid=p.id) }}" onsubmit="return confirm({{ t('confirm_delete')|tojson }})"><button class="danger" aria-label="{{ t('delete') }}">✕</button></form></td></tr>
+  {% endfor %}</tbody>
+</table></div>
+{% else %}<p class="muted">{{ t('no_data') }}</p>{% endif %}
+
+{% if w.open_entries or w.open_payments %}
+<form method="post" action="{{ url_for('settle', wid=w.id) }}" style="margin-top:1.2rem" onsubmit="return confirm({{ t('settle_confirm')|tojson }})">
+  <button class="sun">✅ {{ t('settle') }} — {{ money(w.balance|abs) }}</button>
+</form>
+{% endif %}
+{% if w.settlements %}
+<h2>{{ t('past_settlements') }}</h2>
+{% for s in w.settlements %}
+<a class="wcard" style="margin-bottom:.5rem" href="{{ url_for('settlement_slip', sid=s.id) }}" target="_blank">
+  <div class="avatar">✔</div>
+  <div class="info"><b>{{ s.date.strftime('%d-%m-%Y') }}</b><small>{{ t('earned') }} {{ money(s.earned) }} · {{ t('final_payment') }} {{ money(s.final_payment) }}</small></div>
+  <span class="chip pos">🧾</span>
+</a>
+{% endfor %}
+{% endif %}
+
+<form method="post" action="{{ url_for('delete_worker', wid=w.id) }}" style="margin-top:1.6rem" onsubmit="return confirm({{ t('confirm_delete')|tojson }})">
+  <button class="danger">{{ t('delete') }} — {{ w.name }}</button>
+</form>
+<script>
+const crop = document.getElementById('crop'), rate = document.getElementById('rate');
+function fillRate(){ const o = crop.options[crop.selectedIndex]; if(o) rate.value = o.dataset.rate; }
+crop.addEventListener('change', fillRate); fillRate();
+const kind = document.getElementById('kind');
+function toggleGoods(){ document.querySelectorAll('.goods').forEach(e => e.style.display = kind.value==='goods' ? '' : 'none'); }
+kind.addEventListener('change', toggleGoods); toggleGoods();
+</script>
+{% endblock %}

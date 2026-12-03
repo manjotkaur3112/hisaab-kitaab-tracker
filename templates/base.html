@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="{{ current_lang }}" dir="{{ lang_dir }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1b6b45">
+<link rel="manifest" href="/manifest.json">
+<link rel="apple-touch-icon" href="/static/icon-192.png">
+<title>{{ t('app_name') }}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;600;700&family=Noto+Sans+Devanagari:wght@400;600;700&family=Noto+Sans+Gurmukhi:wght@400;600;700&family=Noto+Sans+Bengali:wght@400;600;700&family=Noto+Sans+Gujarati:wght@400;600;700&family=Noto+Sans+Tamil:wght@400;600;700&family=Noto+Sans+Telugu:wght@400;600;700&family=Noto+Sans+Kannada:wght@400;600;700&family=Noto+Sans+Malayalam:wght@400;600;700&family=Noto+Sans+Oriya:wght@400;600;700&family=Noto+Naskh+Arabic:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="{{ url_for('index') }}"><i>🌾</i> {{ t('app_name') }}</a>
+  {% if g.user %}
+  <nav class="dnav">
+    <a href="{{ url_for('index') }}" class="{{ 'on' if request.endpoint=='index' }}">{{ t('home') }}</a>
+    <a href="{{ url_for('team') }}" class="{{ 'on' if request.endpoint=='team' }}">👥 {{ t('team') }}</a>
+    <a href="{{ url_for('scan') }}" class="{{ 'on' if request.endpoint in ('scan','scan_confirm') }}">📷 {{ t('scan') }}</a>
+    <a href="{{ url_for('chat') }}" class="{{ 'on' if request.endpoint=='chat' }}">💬 {{ t('chat') }}</a>
+    <a href="{{ url_for('charts') }}" class="{{ 'on' if request.endpoint=='charts' }}">📊 {{ t('charts') }}</a>
+    <a href="{{ url_for('crops') }}" class="{{ 'on' if request.endpoint=='crops' }}">🌱 {{ t('crops') }}</a>
+  </nav>
+  {% endif %}
+  <select class="langsel" aria-label="Language"
+          onchange="location.href='{{ url_for('set_lang', code='__') }}'.replace('__', this.value)">
+    {% for code, meta in LANGS.items() %}<option value="{{ code }}" {{ 'selected' if code==current_lang }}>{{ meta[0] }}</option>{% endfor %}
+  </select>
+  {% if g.user %}
+  <a class="iconbtn" href="{{ url_for('settings') }}" title="{{ t('settings') }}" aria-label="{{ t('settings') }}">⚙</a>
+  <a class="iconbtn" data-logout href="{{ url_for('logout') }}" title="{{ t('logout') }}" aria-label="{{ t('logout') }}">⎋</a>
+  {% endif %}
+</header>
+{% if g.user %}
+<aside class="side-rail" aria-label="Main navigation">
+  <a class="side-brand" href="{{ url_for('index') }}"><i>🌾</i><span>{{ t('app_name') }}</span></a>
+  <section class="side-profile">
+    <div class="side-avatar">{{ g.user.name[:1]|upper }}</div>
+    <small>{{ t('welcome') }}</small>
+    <strong>{{ g.user.name }}</strong>
+  </section>
+  <nav class="side-nav">
+    <a href="{{ url_for('index') }}" class="{{ 'on' if request.endpoint=='index' }}"><b>⌂</b>{{ t('home') }}</a>
+    <a href="{{ url_for('team') }}" class="{{ 'on' if request.endpoint=='team' }}"><b>♧</b>{{ t('team') }}</a>
+    <a href="{{ url_for('scan') }}" class="{{ 'on' if request.endpoint in ('scan','scan_confirm') }}"><b>▣</b>{{ t('scan') }}</a>
+    <a href="{{ url_for('chat') }}" class="{{ 'on' if request.endpoint=='chat' }}"><b>✳</b>{{ t('chat') }}</a>
+    <a href="{{ url_for('charts') }}" class="{{ 'on' if request.endpoint=='charts' }}"><b>◷</b>{{ t('charts') }}</a>
+    <a href="{{ url_for('crops') }}" class="{{ 'on' if request.endpoint=='crops' }}"><b>♧</b>{{ t('crops') }}</a>
+    <a href="{{ url_for('more') }}" class="{{ 'on' if request.endpoint in ('more','report','settings','sms_history','offline','ai_status') }}"><b>⋯</b>{{ t('more') }}</a>
+  </nav>
+  <a class="side-settings" href="{{ url_for('settings') }}"><b>⚙</b>{{ t('settings') }}</a>
+</aside>
+<div id="offbar" class="offbar" hidden data-offline="{{ t('offline_banner') }}" data-pending="{{ t('pending') }}">
+  <span id="offtxt"></span>
+  <a href="{{ url_for('offline') }}">{{ t('offline_entry') }}</a>
+  <button type="button" id="syncbtn" hidden>{{ t('sync_now') }}</button>
+</div>
+{% endif %}
+{% block body %}
+<main>
+  {% with msgs = get_flashed_messages(with_categories=true) %}
+    {% for cat, m in msgs %}<div class="flash {{ cat }}" role="status">{{ m }}</div>{% endfor %}
+  {% endwith %}
+  {% block content %}{% endblock %}
+</main>
+{% endblock %}
+{% if g.user %}
+<nav class="bnav" aria-label="Main">
+  <a href="{{ url_for('index') }}" class="{{ 'on' if request.endpoint=='index' }}"><b>🏠</b><span>{{ t('home') }}</span></a>
+  <a href="{{ url_for('team') }}" class="{{ 'on' if request.endpoint=='team' }}"><b>👥</b><span>{{ t('team') }}</span></a>
+  <a href="{{ url_for('chat') }}" class="{{ 'on' if request.endpoint=='chat' }}"><b>💬</b><span>{{ t('chat') }}</span></a>
+  <a href="{{ url_for('more') }}" class="{{ 'on' if request.endpoint in ('more','scan','crops','charts','report','settings','sms_history','offline') }}"><b>☰</b><span>{{ t('more') }}</span></a>
+</nav>
+<script src="{{ url_for('static', filename='app.js') }}" defer></script>
+{% endif %}
+</body>
+</html>

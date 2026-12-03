@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>{{ t('review') }}</h1>
+<p class="muted">{{ t('review_help') }}</p>
+{% if image %}<div class="card"><small class="muted">{{ t('original') }}</small><br><img class="thumb" src="{{ url_for('static', filename='uploads/' + image) }}" alt=""></div>{% endif %}
+{% if transcript %}<div class="card"><small class="muted">{{ t('original') }}</small><br>{{ transcript }}</div>{% endif %}
+{% if data.header or data.receipt %}
+<div class="card receipt-result">
+  <h2>📄 ਪੜ੍ਹੀ ਗਈ ਰਸੀਦ / ਪਰਚੀ</h2>
+  {% if data.header %}
+  <div class="grid">
+    {% for key, label in [('title','ਸਿਰਲੇਖ'),('business','ਦੁਕਾਨ / ਕਾਰੋਬਾਰ'),('serial_number','ਸੀਰੀਅਲ ਨੰਬਰ'),('date','ਤਾਰੀਖ਼'),('waiter_number','ਵੇਟਰ ਨੰਬਰ'),('table_number','ਟੇਬਲ ਨੰਬਰ'),('name','ਨਾਂ')] %}
+      {% if data.header.get(key) %}<div><small class="muted">{{ label }}</small><div><b>{{ data.header.get(key) }}</b></div></div>{% endif %}
+    {% endfor %}
+  </div>
+  {% endif %}
+  {% if data.receipt['items'] %}
+  <h3>ਆਈਟਮਾਂ</h3>
+  <div class="tbl"><table class="rtable"><thead><tr><th>ਮਾਤਰਾ</th><th>ਆਈਟਮ</th><th>ਰੇਟ</th><th>ਰਕਮ</th><th>ਭਰੋਸਾ</th></tr></thead><tbody>
+  {% for item in data.receipt['items'] %}<tr><td>{{ item.quantity if item.quantity is not none else '—' }}</td><td>{{ item.item or '—' }}</td><td>{{ item.rate if item.rate is not none else '—' }}</td><td>{{ item.amount if item.amount is not none else '—' }}</td><td>{{ item.confidence or 'low' }}</td></tr>{% endfor %}
+  </tbody></table></div>
+  {% endif %}
+  <div class="stats">
+    {% for key, label in [('subtotal','ਕੁੱਲ'),('tax','ਟੈਕਸ'),('service_charge','ਸਰਵਿਸ ਚਾਰਜ'),('grand_total','ਗ੍ਰੈਂਡ ਟੋਟਲ')] %}
+      {% if data.receipt.get(key) is not none %}<div class="stat"><small>{{ label }}</small><b>₹{{ '%.2f'|format(data.receipt.get(key)|float) }}</b></div>{% endif %}
+    {% endfor %}
+  </div>
+  {% if data.receipt.uncertain_fields %}<h3>⚠️ ਮੁੜ ਜਾਂਚੋ</h3><ul>{% for field in data.receipt.uncertain_fields %}<li>{{ field }}</li>{% endfor %}</ul>{% endif %}
+  {% if data.receipt.raw_text %}<details><summary>ਪੂਰੀ ਪੜ੍ਹੀ ਲਿਖਤ ਵੇਖੋ</summary><pre style="white-space:pre-wrap">{{ data.receipt.raw_text }}</pre></details>{% endif %}
+  <p class="muted">ਇਹ ਰਸੀਦ ਦਾ AI ਪੜ੍ਹਿਆ ਨਤੀਜਾ ਹੈ। ਅੰਕਾਂ ਅਤੇ ਲਿਖਤ ਦੀ ਪੁਸ਼ਟੀ ਕੀਤੇ ਬਿਨਾਂ ਹਿਸਾਬ ਵਿੱਚ ਸੇਵ ਨਾ ਕਰੋ।</p>
+</div>
+{% endif %}
+<datalist id="names">{% for w in known %}<option value="{{ w.name }}">{% endfor %}</datalist>
+
+<form method="post" action="{{ url_for('scan_confirm') }}">
+  <input type="hidden" name="crop_id" value="{{ crop.id if crop else '' }}">
+  <h2>{{ t('entries') }}{% if crop %} — {{ crop_name(crop) }}{% endif %}</h2>
+  <div class="tbl"><table class="rtable">
+    <thead><tr><th>{{ t('name') }}</th><th>{{ t('date') }}</th><th>{{ t('quantity') }}</th><th>{{ t('rate') }}</th></tr></thead>
+    <tbody>{% for r in data.entries %}
+    <tr><td data-label="{{ t('name') }}"><input name="e_worker" list="names" value="{{ r.worker }}"></td>
+        <td data-label="{{ t('date') }}"><input type="date" name="e_date" value="{{ r.date }}"></td>
+        <td data-label="{{ t('quantity') }}"><input type="number" step="any" name="e_qty" value="{{ r.quantity }}"></td>
+        <td data-label="{{ t('rate') }}"><input type="number" step="any" name="e_rate" value="{{ r.rate }}"></td></tr>
+    {% else %}<tr><td colspan="4" class="muted">{{ t('no_data') }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+
+  <h2>{{ t('payments') }}</h2>
+  <div class="tbl"><table class="rtable">
+    <thead><tr><th>{{ t('name') }}</th><th>{{ t('date') }}</th><th>{{ t('amount') }}</th><th></th><th>{{ t('item') }}</th><th>{{ t('shop') }}</th></tr></thead>
+    <tbody>{% for r in data.payments %}
+    <tr><td data-label="{{ t('name') }}"><input name="p_worker" list="names" value="{{ r.worker }}"></td>
+        <td data-label="{{ t('date') }}"><input type="date" name="p_date" value="{{ r.date }}"></td>
+        <td data-label="{{ t('amount') }}"><input type="number" step="any" name="p_amount" value="{{ r.amount }}"></td>
+        <td data-label="{{ t('cash') }} / {{ t('goods') }}"><select name="p_kind"><option value="cash" {{ 'selected' if r.kind=='cash' }}>{{ t('cash') }}</option><option value="goods" {{ 'selected' if r.kind=='goods' }}>{{ t('goods') }}</option></select></td>
+        <td data-label="{{ t('item') }}"><input name="p_item" value="{{ r.item }}"></td>
+        <td data-label="{{ t('shop') }}"><input name="p_shop" value="{{ r.shop }}"></td></tr>
+    {% else %}<tr><td colspan="6" class="muted">{{ t('no_data') }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+
+  <div class="row" style="margin-top:1rem"><button>✔ {{ t('confirm') }}</button><a class="btn alt" href="{{ back_url }}">{{ t('back') }}</a></div>
+</form>
+{% endblock %}

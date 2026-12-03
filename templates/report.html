@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="noprint row" style="margin-bottom:1rem">
+  <a class="btn alt" href="{{ url_for('more') }}">{{ t('back') }}</a>
+  <button onclick="window.print()">🖨 {{ t('print') }}</button>
+</div>
+<div class="slip">
+  <h1 style="margin-top:0">🌾 {{ t('app_name') }} — {{ t('report') }}</h1>
+  <p class="muted">{{ g.owner.name }} · {{ today }}</p>
+  <table>
+    <tr><th>{{ t('name') }}</th><th class="n">{{ t('quantity') }}</th><th class="n">{{ t('earned') }}</th><th class="n">{{ t('paid') }}</th><th class="n">{{ t('balance') }}</th></tr>
+    {% for w in workers %}
+    <tr><td>{{ w.name }}</td><td class="n">{{ qty(w.quantity) }}</td><td class="n">{{ money(w.earned) }}</td><td class="n">{{ money(w.paid) }}</td>
+        <td class="n {{ 'pos' if w.balance>=0 else 'neg' }}">{{ money(w.balance) }}</td></tr>
+    {% endfor %}
+    <tr><th>{{ t('total') }}</th><th></th><th class="n">{{ money(workers|sum(attribute='earned')) }}</th><th class="n">{{ money(workers|sum(attribute='paid')) }}</th><th class="n">{{ money(workers|sum(attribute='balance')) }}</th></tr>
+  </table>
+</div>
+{% if request.args.get('print') %}<script>window.addEventListener('load',()=>setTimeout(()=>window.print(),400))</script>{% endif %}
+{% endblock %}

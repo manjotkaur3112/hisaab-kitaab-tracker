@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>📨 {{ t('sms_log') }}</h1>
+{% for l in logs %}
+<div class="card" style="padding:.8rem 1rem">
+  <div class="row"><b>{{ '🟢' if l.channel=='whatsapp' else '💬' }} {{ l.worker_name }}</b><span class="muted">📞 {{ l.phone }}</span>
+    <span class="chip {{ 'pos' if l.status=='sent' else 'neg' if l.status=='failed' else '' }}" style="margin-inline-start:auto">
+      {{ '✔' if l.status=='sent' else '✖' if l.status=='failed' else '⏳' }} {{ l.status }}</span></div>
+  <div class="muted" style="font-size:.8rem">{{ l.created_at.strftime('%d-%m-%Y %H:%M') }} UTC{% if l.detail %} · {{ l.detail }}{% endif %}</div>
+  <div style="white-space:pre-wrap;margin-top:.4rem">{{ l.body }}</div>
+</div>
+{% else %}<p class="muted">{{ t('no_data') }}</p>{% endfor %}
+{% endblock %}

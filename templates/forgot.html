@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block body %}
+<div class="authwrap"><div class="authcard">
+  <div class="authhead"><div class="logo">🔑</div><h1>{{ t('reset_title') }}</h1><p>{{ t('app_name') }}</p></div>
+  <div class="authbody">
+    {% with msgs = get_flashed_messages(with_categories=true) %}{% for cat, m in msgs %}<div class="flash {{ cat }}">{{ m }}</div>{% endfor %}{% endwith %}
+    <form method="post">
+      <div class="field"><label>{{ t('phone') }}</label><input name="phone" type="tel" inputmode="numeric" autocomplete="username" required autofocus></div>
+      <button>📩 {{ t('reset_send') }}</button>
+    </form>
+    <p style="text-align:center;margin-bottom:0"><a href="{{ url_for('login') }}">{{ t('login') }}</a></p>
+  </div>
+</div></div>
+{% endblock %}

@@ -1,0 +1,37 @@
+HISAAB KITAAB — HANDWRITING-AWARE RECEIPT / LEDGER SCAN UPDATE
+
+1) Back up your old instance/hisaab.db, instance/secret.key and static/uploads folder.
+2) Extract this ZIP into a NEW folder. Keep the old project until you verify the updated one.
+3) Copy your old database and secret key into the matching instance folder to retain your records.
+4) Copy .env.example to .env. Add your Gemini API key and configure the Gemini model that is available to your key:
+   LLM_PROVIDER=gemini
+   GEMINI_MODEL=gemini-3.5-flash-lite
+   GEMINI_API_KEY=your_actual_key
+5) In PowerShell from the project folder run:
+   python -m venv venv
+   venv\Scripts\activate
+   python -m pip install --upgrade pip
+   python -m pip install -r requirements.txt
+6) Start the app:
+   python app.py
+7) Open http://127.0.0.1:5000 in Chrome or Edge.
+
+PHOTO SCAN
+- The voice-entry section has been removed from the visible navigation.
+- Upload a clear JPG, PNG, WEBP or GIF image (under 12 MB).
+- The scan service applies gentle image enhancement and asks Gemini to inspect the full page.
+- It now extracts receipt headers, handwritten item rows, quantities, rates, amounts, totals, charges and uncertain readings, as well as the existing worker-ledger entries/payments.
+- Review the extracted receipt and every uncertain field. The receipt transcription is displayed for checking; worker ledger entries/payments still require confirmation before database saving.
+- Nothing is saved merely by uploading or reading a photo.
+
+IMPORTANT
+- Keep API keys in .env, never in source code or screenshots.
+- If Gemini reports a model 404, set GEMINI_MODEL to a model actually available to your API key.
+- If the SSL certificate error returns, configure a trusted certificate bundle or system certificate store. Never disable SSL verification.
+- Live Gemini calls require your own API key and network; they cannot be verified in this build environment.
+
+VOICE TRANSCRIPTION
+-------------------
+Set GEMINI_TRANSCRIBE_MODEL=gemini-3.5-transcribe in .env. The microphone
+transcribes speech only; it does not create or save ledger entries. The recognized
+text is placed in the chat box for you to review and correct before pressing Send.
