@@ -56,7 +56,7 @@ The app does **not** yet implement every stage of the requested ideal workflow. 
 
 Safe troubleshooting:
 1. Update packages in the same virtual environment: `python -m pip install --upgrade requests certifi truststore`.
-2. Run `python diagnose_tls.py` from the project folder.
+2. Run `python -m backend.diagnose_tls` from the project folder.
 3. If the computer/network uses HTTPS inspection (security software, proxy, school/work network), obtain the trusted root CA certificate from the network/device administrator and create a PEM bundle that includes the normal public roots plus that trusted CA. Set `REQUESTS_CA_BUNDLE` to that bundle in `.env`.
 4. On Windows, try `USE_SYSTEM_CERT_STORE=1` so Python can use trusted certificates from the Windows certificate store.
 5. Test on a different trusted network if allowed. Do not use `verify=False`, disable TLS checks, or paste unknown certificates into the trust store.
@@ -67,7 +67,7 @@ Safe troubleshooting:
 2. Create and activate a virtual environment.
 3. Install dependencies with `python -m pip install -r requirements.txt`.
 4. Copy `.env.example` to `.env` and fill only the providers you intend to use.
-5. Run `python diagnose_tls.py` if Gemini HTTPS fails.
-6. Start with `python app.py` and open `http://127.0.0.1:5000`.
+5. Run `python -m backend.diagnose_tls` if Gemini HTTPS fails.
+6. Start with `python -m backend.app` and open `http://127.0.0.1:5000`.
 
 The ZIP intentionally does not include `instance/hisaab.db`, `instance/secret.key`, `.env`, or private uploaded notebook images. The app creates a fresh database and secret key on first run. To keep your existing records, copy your backed-up original `instance/hisaab.db` and `instance/secret.key` into the extracted project before first launch. Back up your original local database and uploads separately before replacing your current project.

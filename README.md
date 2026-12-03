@@ -28,35 +28,37 @@ python -m venv venv
 venv\Scripts\activate        # Windows   (Mac/Linux: source venv/bin/activate)
 pip install -r requirements.txt
 copy .env.example .env       # Mac/Linux: cp .env.example .env   then fill in your keys
-python app.py
+python -m backend.app
 ```
 Open http://127.0.0.1:5000. An older database from the previous version is upgraded automatically.
 
 ## Setup notes
 - **Demo mode** (no SMS keys): nothing is really sent; every message is saved in "SMS history".
-  While running with `python app.py` (debug), the password-reset link is shown on screen for testing.
+  While running with `python -m backend.app` (debug), the password-reset link is shown on screen for testing.
 - **SMS**: `SMS_PROVIDER=fast2sms` (+ `FAST2SMS_API_KEY`) or `twilio` (+ 3 Twilio values). Indian 10-digit numbers.
 - **WhatsApp**: Twilio WhatsApp (`TWILIO_WHATSAPP_FROM`). In the Twilio sandbox every worker must first join the sandbox;
   for real use you need an approved WhatsApp sender/template. To send a receipt image, open the worker's slip,
   choose **Share receipt image**, then select WhatsApp in your phone's share menu. SMS remains text-only.
 - **Reset links in real SMS** need `APP_BASE_URL` set to your public address.
-- **Weekly reports** use a background thread started by `python app.py`. If you deploy with gunicorn, run
-  `flask --app app send-weekly` from a daily/weekly cron job and set `DISABLE_SCHEDULER=1`.
+- **Weekly reports** use a background thread started by `python -m backend.app`. If you deploy with gunicorn, run
+  `flask --app backend.app send-weekly` from a daily/weekly cron job and set `DISABLE_SCHEDULER=1`.
 - **Offline/PWA and microphone** need `https` (or localhost) when deployed. Voice reading uses the phone's
   own voices; some languages may not have a voice installed.
 - Voice recording uses browser microphone capture plus Gemini audio transcription; typing remains available as a fallback.
-- Adding a language: copy translations/en.txt to xx.txt, translate line by line, add a row in translations.py.
+- Adding a language: copy `backend/translations/en.txt` to `backend/translations/xx.txt`, translate line by line, and add a row in `backend/translations.py`.
 
-## Files
-app.py | models.py | ai.py | scan_service.py | voice_service.py | chat_service.py | sms_service.py |
-translations.py + translations/*.txt | templates/ | static/ (style.css, app.js, sw.js, manifest.json, icons)
+## Project layout
+- `backend/`: Flask app and entry point, models, services, tests, and translation data
+- `frontend/`: Jinja templates and static assets (CSS, JavaScript, PWA manifest, and icons)
+- `instance/`: local database and secret key; `frontend/static/uploads/` stores uploaded images
+- `Procfile`, `requirements.txt`: deployment and dependency configuration
 
 
 ## Updated AI gateway and readiness report
 - The AI gateway supports Gemini, OpenAI-compatible APIs, and local Ollama. Configure `LLM_PROVIDER` and `LLM_FALLBACKS` in `.env`.
 - Gemini uses the Google Gen AI SDK Interactions API and defaults to `gemini-3.5-flash-lite`. API keys are environment-only; do not commit `.env`.
 - TLS certificate verification is always enabled. For Windows system certificate trust set `USE_SYSTEM_CERT_STORE=1`; for a trusted private CA configure `REQUESTS_CA_BUNDLE` in `.env`.
-- Run `python diagnose_tls.py` to test the Gemini host TLS connection without sending your API key.
+- Run `python -m backend.diagnose_tls` to test the Gemini host TLS connection without sending your API key.
 - Open **More → AI workflow & audit** to view recent provider/model/status/latency/approximate token records.
 - See `docs/implementation_status.md` for the honest 15-phase completion matrix and pending ByteXL Nimbus/evaluation work.
 \n## Hosted deployment preparation\n- `Procfile` and `wsgi.py` provide a Gunicorn entrypoint.\n- Set `SECRET_KEY`, `DATABASE_URL` (PostgreSQL), `COOKIE_SECURE=1`, `APP_BASE_URL`, and provider credentials in the hosting environment.\n- This is deployment preparation only; a real ByteXL Nimbus deployment and deployed URL still need to be completed and tested in that account.\n

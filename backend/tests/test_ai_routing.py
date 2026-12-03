@@ -4,7 +4,7 @@ import types
 import unittest
 from unittest.mock import patch
 
-import ai
+from backend import ai
 
 
 ENV = {

@@ -1,8 +1,8 @@
 HISAAB KITAAB — HANDWRITING-AWARE RECEIPT / LEDGER SCAN UPDATE
 
-1) Back up your old instance/hisaab.db, instance/secret.key and static/uploads folder.
+1) Back up your old instance/hisaab.db, instance/secret.key and frontend/static/uploads folder.
 2) Extract this ZIP into a NEW folder. Keep the old project until you verify the updated one.
-3) Copy your old database and secret key into the matching instance folder to retain your records.
+3) Copy your old database and secret key into the matching instance folder, and old uploads into frontend/static/uploads, to retain your records.
 4) Copy .env.example to .env. Add your Gemini API key and configure the Gemini model that is available to your key:
    LLM_PROVIDER=gemini
    GEMINI_MODEL=gemini-3.5-flash-lite
@@ -13,7 +13,7 @@ HISAAB KITAAB — HANDWRITING-AWARE RECEIPT / LEDGER SCAN UPDATE
    python -m pip install --upgrade pip
    python -m pip install -r requirements.txt
 6) Start the app:
-   python app.py
+   python -m backend.app
 7) Open http://127.0.0.1:5000 in Chrome or Edge.
 
 PHOTO SCAN

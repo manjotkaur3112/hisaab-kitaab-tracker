@@ -260,7 +260,7 @@ def _openai_compatible(contents, system, json_mode, temperature, provider):
 def _audit(provider, model, status, started, input_chars, output_chars=0, error="", task="general"):
     try:
         from flask import has_request_context, session
-        from models import AIExecution, db
+        from .models import AIExecution, db
         from flask import current_app
         if current_app and current_app.config.get("SQLALCHEMY_DATABASE_URI"):
             record = AIExecution(
@@ -278,7 +278,7 @@ def _audit(provider, model, status, started, input_chars, output_chars=0, error=
             db.session.commit()
     except Exception:
         try:
-            from models import db
+            from .models import db
             db.session.rollback()
         except Exception:
             pass
@@ -333,7 +333,7 @@ def provider_settings(owner_id=None):
     if owner_id is None:
         return defaults
 
-    from models import AIProviderSettings, db
+    from .models import AIProviderSettings, db
     row = db.session.get(AIProviderSettings, owner_id)
     if row is None:
         return defaults
@@ -426,7 +426,7 @@ def _latency_rank(provider, task, owner_id):
         return None
     try:
         from flask import has_request_context, session
-        from models import AIExecution
+        from .models import AIExecution
         user_id = session.get("uid", owner_id) if has_request_context() else owner_id
         rows = (AIExecution.query.filter_by(user_id=user_id, provider=provider, task=task)
                 .filter(AIExecution.status.in_(("success", "fallback")))
@@ -509,7 +509,7 @@ def _safe_error(error):
 
 
 def _record_provider_health(provider, configured_model, actual_model, status, latency_ms, error=""):
-    from models import AIProviderHealth, db
+    from .models import AIProviderHealth, db
     row = db.session.get(AIProviderHealth, provider)
     if row is None:
         row = AIProviderHealth(provider=provider)
@@ -532,7 +532,7 @@ def _try_record_provider_health(provider, configured_model, actual_model, status
         return ""
     except Exception as exc:
         try:
-            from models import db
+            from .models import db
             db.session.rollback()
         except Exception as rollback_error:
             _logger.error("Could not roll back %s provider status update: %s",

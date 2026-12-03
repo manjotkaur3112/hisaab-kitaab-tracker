@@ -18,22 +18,19 @@ from werkzeug.utils import secure_filename
 
 try:
     from dotenv import load_dotenv
-    load_dotenv()
+    load_dotenv(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".env"))
 except ImportError:
     pass
 
-import ai
-import chat_service
-import scan_service
-import sms_service
-import voice_service
-from models import (AIExecution, AIProviderHealth, AIProviderSettings, Crop, Entry,
-                   Payment, Settlement, SmsLog, User, Worker, db)
-from translations import CROPS, CROP_BY_KEY, LANGS, tr
+from . import ai, chat_service, scan_service, sms_service, voice_service
+from .models import (AIExecution, AIProviderHealth, AIProviderSettings, Crop, Entry,
+                     Payment, Settlement, SmsLog, User, Worker, db)
+from .translations import CROPS, CROP_BY_KEY, LANGS, tr
 
-BASE_DIR = os.path.abspath(os.path.dirname(__file__))
-INSTANCE_DIR = os.path.join(BASE_DIR, "instance")
-STATIC_DIR = os.path.join(BASE_DIR, "static")
+PROJECT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+INSTANCE_DIR = os.path.join(PROJECT_DIR, "instance")
+STATIC_DIR = os.path.join(PROJECT_DIR, "frontend", "static")
+TEMPLATE_DIR = os.path.join(PROJECT_DIR, "frontend", "templates")
 UPLOAD_DIR = os.path.join(STATIC_DIR, "uploads")
 ALLOWED = {".jpg", ".jpeg", ".png", ".webp", ".gif"}
 AUDIO_ALLOWED = {".webm", ".m4a", ".mp4", ".ogg", ".wav"}
@@ -54,7 +51,7 @@ def get_secret_key():
     return open(path).read().strip()
 
 
-app = Flask(__name__)
+app = Flask(__name__, template_folder=TEMPLATE_DIR, static_folder=STATIC_DIR)
 database_url = os.environ.get("DATABASE_URL", "").strip()
 if database_url.startswith("postgres://"):
     database_url = "postgresql+psycopg://" + database_url[len("postgres://"):]

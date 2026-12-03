@@ -4,7 +4,7 @@ venv/
 .env
 instance/*
 !instance/.gitkeep
-static/uploads/*
-!static/uploads/.gitkeep
+frontend/static/uploads/*
+!frontend/static/uploads/.gitkeep
 *.log
 .pytest_cache/

@@ -1,9 +1,9 @@
 """Question-answering over the farmer's ledger, in Punjabi / Hindi / English."""
 from datetime import date
 
-import ai
-from models import Crop, Entry, Payment, Settlement, Worker
-from translations import LANGS
+from . import ai
+from .models import Crop, Entry, Payment, Settlement, Worker
+from .translations import LANGS
 
 SYSTEM = """You are the assistant inside "Hisaab Kitaab", a ledger app where a farmer tracks workers
 who pick crops (e.g. cotton/narma), cash given to them, and goods bought for them from shops.

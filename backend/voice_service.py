@@ -1,6 +1,6 @@
 """Punjabi/Hindi/English speech transcription and ledger parsing."""
 import os
-import ai
+from . import ai
 
 PROMPT = """The user spoke (or typed) a short note about their farm workers' accounts.
 It may be in Punjabi, Hindi, English or a mix, and speech recognition may have spelled

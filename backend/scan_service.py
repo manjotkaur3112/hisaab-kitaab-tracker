@@ -3,8 +3,8 @@ import base64
 import io
 import os
 
-import ai
-from ai import AIError, parse_json  # noqa: F401
+from . import ai
+from .ai import AIError, parse_json  # noqa: F401
 
 ScanError = AIError
 
